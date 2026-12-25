@@ -1,22 +1,22 @@
-import { MongoClient } from 'mongodb';
-const client = new MongoClient(process.env.MONGODB_URI);
+import { MongoClient } from "mongodb";
 
-let database;
+export const client = new MongoClient(process.env.MONGODB_URI);
+
+const database = client.db(process.env.DB_NAME || "caterpro");
+
 export async function connectToMongoDB() {
   try {
     await client.connect();
 
-    database = client.db("caterpro");
     console.log("You successfully connected to MongoDB!");
-    return client;
-  } catch (err) {
-    console.dir(err);
+
+    return database;
+  } catch (error) {
+    console.error("MongoDB Connection Failed:", error.message);
+    throw error;
   }
 }
-export const getDB = () => {
-  if (!database) {
-    throw new Error("Database is not connected!");
-  }
 
+export const getDB = () => {
   return database;
 };

@@ -2,11 +2,14 @@ import express from "express";
 import cors from "cors";
 import packageRoutes from "./modules/package/package.route.js";
 import categoryRoutes from "./modules/category/category.route.js";
-import bookingRoutes from "./modules/booking/booking.route.js";
+import bookingRoutes from "./modules/bookings/booking.route.js";
+import { toNodeHandler } from "better-auth/node";
+import { auth } from "./modules/auth/auth.config.js";
 const app = express();
 app.use("/api/packages", packageRoutes);
 app.use("/api/category", categoryRoutes);
-app.use("/api/bookings",  bookingRoutes);
+app.use("/api/bookings",  bookingRoutes)
+app.all("/api/auth/*", toNodeHandler(auth));;
 
 app.use(cors());
 app.use(express.json());

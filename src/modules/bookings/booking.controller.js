@@ -2,7 +2,7 @@ import {
   createBooking,
   getAllBookings,
   getBookingById,
-  updateBooking, updateBookingStatus,
+   updateBookingStatus,
 } from "./booking.service.js";
 
 

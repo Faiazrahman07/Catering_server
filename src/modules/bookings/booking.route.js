@@ -1,5 +1,4 @@
 import express from "express";
-
 import {
   createBookingController,
   getAllBookingsController,
@@ -14,7 +13,6 @@ router.post("/", createBookingController);
 router.get("/", getAllBookingsController);
 
 router.get("/:id", getBookingByIdController);
-
 
 
 router.patch("/:id/status", updateBookingStatusController);
