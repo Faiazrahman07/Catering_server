@@ -1,4 +1,4 @@
-import { createPackage } from "./package.service.js";
+import { createPackage ,getAllPackages,getPackageById,updatePackage,deletePackage} from "./package.service.js";
 
 export const createPackageController = async (req, res) => {
   try {
@@ -15,6 +15,104 @@ export const createPackageController = async (req, res) => {
     res.status(500).send({
       success: false,
       message: "Failed to create package",
+      error: error.message,
+    });
+  }
+};
+export const getAllPackagesController = async (req, res) => {
+  try {
+    const result = await getAllPackages();
+
+    res.status(200).send({
+      success: true,
+      message: "Packages retrieved successfully!",
+      data: result,
+    });
+  } catch (error) {
+    res.status(500).send({
+      success: false,
+      message: "Failed to retrieve packages",
+      error: error.message,
+    });
+  }
+};
+
+export const getPackageByIdController = async (req, res) => {
+  try {
+    const { id } = req.params;
+
+    const result = await getPackageById(id);
+
+    if (!result) {
+      return res.status(404).send({
+        success: false,
+        message: "Package not found!",
+      });
+    }
+
+    res.status(200).send({
+      success: true,
+      message: "Package retrieved successfully!",
+      data: result,
+    });
+  } catch (error) {
+    res.status(500).send({
+      success: false,
+      message: "Failed to retrieve package",
+      error: error.message,
+    });
+  }
+};
+// Update Package Controller
+export const updatePackageController = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const packageData = req.body;
+
+    const result = await updatePackage(id, packageData);
+
+    if (result.matchedCount === 0) {
+      return res.status(404).send({
+        success: false,
+        message: "Package not found!",
+      });
+    }
+
+    res.status(200).send({
+      success: true,
+      message: "Package updated successfully!",
+      data: result,
+    });
+  } catch (error) {
+    res.status(500).send({
+      success: false,
+      message: "Failed to update package",
+      error: error.message,
+    });
+  }
+};
+
+export const deletePackageController = async (req, res) => {
+  try {
+    const { id } = req.params;
+
+    const result = await deletePackage(id);
+
+    if (result.deletedCount === 0) {
+      return res.status(404).send({
+        success: false,
+        message: "Package not found!",
+      });
+    }
+
+    res.status(200).send({
+      success: true,
+      message: "Package deleted successfully!",
+    });
+  } catch (error) {
+    res.status(500).send({
+      success: false,
+      message: "Failed to delete package",
       error: error.message,
     });
   }
