@@ -1,9 +1,12 @@
 import express from "express";
 import cors from "cors";
 import packageRoutes from "./modules/package/package.route.js";
+import categoryRoutes from "./modules/category/category.route.js";
 
 const app = express();
 app.use("/api/packages", packageRoutes);
+app.use("/api/category", categoryRoutes);
+
 
 app.use(cors());
 app.use(express.json());

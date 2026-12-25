@@ -1,5 +1,5 @@
 import express from "express";
-import { createPackageController ,deletePackageController,getAllPackagesController,getPackageByIdController,updatePackageController,deletePackageController} from "./package.controller.js";
+import { createPackageController ,deletePackageController,getAllPackagesController,getPackageByIdController,updatePackageController} from "./package.controller.js";
 
 const router = express.Router();
 
