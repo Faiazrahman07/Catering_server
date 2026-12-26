@@ -1,5 +1,5 @@
 import express from "express";
-import { updateUserRoleController } from "./admin.controller.js";
+import { updateUserRoleController ,getAllUsersController } from "./admin.controller.js";
 import { authenticateUser } from "../auth/auth.middleware.js";
 import { authorizeRoles } from "../auth/role.middleware.js";
 
@@ -11,5 +11,11 @@ router.patch(
   authorizeRoles("Admin"),
   updateUserRoleController
 );
-
+// Get All Users
+router.get(
+  "/users",
+  authenticateUser,
+  authorizeRoles("Admin"),
+  getAllUsersController
+);
 export default router;

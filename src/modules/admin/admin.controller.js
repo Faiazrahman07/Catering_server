@@ -1,4 +1,4 @@
-import { updateUserRole } from "./admin.service.js";
+import { updateUserRole ,getAllUsers} from "./admin.service.js";
 
 const allowedRoles = ["Admin", "Customer", "CateringManager"];
 
@@ -13,7 +13,12 @@ export const updateUserRoleController = async (req, res) => {
         message: "Invalid role!",
       });
     }
-
+if (id === req.user.id) {
+  return res.status(400).send({
+    success: false,
+    message: "You cannot change your own role!",
+  });
+}
     const result = await updateUserRole(id, role);
 
     if (result.matchedCount === 0) {
@@ -26,6 +31,23 @@ export const updateUserRoleController = async (req, res) => {
     res.status(200).send({
       success: true,
       message: "User role updated successfully!",
+    });
+  } catch (error) {
+    res.status(500).send({
+      success: false,
+      message: error.message,
+    });
+  }
+};
+
+export const getAllUsersController = async (req, res) => {
+  try {
+    const users = await getAllUsers();
+
+    res.status(200).send({
+      success: true,
+      totalUsers: users.length,
+      data: users,
     });
   } catch (error) {
     res.status(500).send({

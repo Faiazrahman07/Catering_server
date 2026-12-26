@@ -13,3 +13,22 @@ export const updateUserRole = async (userId, role) => {
 
   return result;
 };
+
+export const getAllUsers = async () => {
+  const result = await userCollection()
+    .find(
+      {},
+      {
+        projection: {
+          name: 1,
+          email: 1,
+          role: 1,
+          image: 1,
+          createdAt: 1,
+        },
+      }
+    )
+    .toArray();
+
+  return result;
+};
