@@ -2,7 +2,9 @@ import { MongoClient } from "mongodb";
 
 export const client = new MongoClient(process.env.MONGODB_URI);
 
-const database = client.db(process.env.DB_NAME || "caterpro");
+export const database = client.db(
+  process.env.DB_NAME || "caterpro"
+);
 
 export async function connectToMongoDB() {
   try {
@@ -10,7 +12,7 @@ export async function connectToMongoDB() {
 
     console.log("You successfully connected to MongoDB!");
 
-    return database;
+    return client;
   } catch (error) {
     console.error("MongoDB Connection Failed:", error.message);
     throw error;

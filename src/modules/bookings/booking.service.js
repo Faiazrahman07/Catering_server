@@ -4,7 +4,6 @@ import { packageCollection } from "../package/package.model.js";
 export const createBooking = async (bookingData) => {
   const { packageId, guestCount } = bookingData;
 
-  // Find selected package from database
   const selectedPackage = await packageCollection().findOne({
     _id: new ObjectId(packageId),
   });
@@ -19,19 +18,19 @@ export const createBooking = async (bookingData) => {
     throw new Error("Invalid guest count!");
   }
 
-  // Get package price from database
+  
   const pricePerPerson = Number(selectedPackage.pricePerPerson);
 
   if (!Number.isFinite(pricePerPerson) || pricePerPerson <= 0) {
     throw new Error("Invalid package price!");
   }
 
-  // Calculate total amount
   const totalAmount = pricePerPerson * totalGuests;
 
   const newBooking = {
     ...bookingData,
     packageId: new ObjectId(packageId),
+      managerId: selectedPackage.managerId, 
     guestCount: totalGuests,
     pricePerPerson,
     totalAmount,
@@ -59,12 +58,13 @@ export const getBookingById = async (id) => {
 };
 
 
-export const updateBookingStatus = async (id, status) => {
+export const updateBookingStatus = async (id, status,managerId) => {
   const allowedTransitions = {
     Pending: ["Confirmed", "Rejected"],
     Confirmed: ["Preparation"],
     Preparation: ["In Progress"],
     "In Progress": ["Completed"],
+    managerId,
   };
 
   const booking = await bookingCollection().findOne({
@@ -92,6 +92,21 @@ export const updateBookingStatus = async (id, status) => {
       },
     }
   );
+
+  return result;
+};
+// Get My Bookings
+export const getMyBookings = async (customerId) => {
+  const result = await bookingCollection()
+    .find({ customerId })
+    .toArray();
+
+  return result;
+};
+export const getManagerBookings = async (managerId) => {
+  const result = await bookingCollection()
+    .find({ managerId })
+    .toArray();
 
   return result;
 };

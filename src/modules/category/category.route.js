@@ -7,10 +7,9 @@ import {
   updateCategoryController,
   deleteCategoryController,
 } from "./category.controller.js";
-
+import { authenticateUser } from "../auth/auth.middleware.js";
+import { authorizeRoles } from "../auth/role.middleware.js";
 const router = express.Router();
-
-router.post("/", createCategoryController);
 
 
 router.get("/", getAllCategoriesController);
@@ -18,10 +17,25 @@ router.get("/", getAllCategoriesController);
 
 router.get("/:id", getCategoryByIdController);
 
+router.post(
+  "/",
+  authenticateUser,
+  authorizeRoles("Admin"),
+  createCategoryController
+);
 
-router.put("/:id", updateCategoryController);
+router.put(
+  "/:id",
+  authenticateUser,
+  authorizeRoles("Admin"),
+  updateCategoryController
+);
 
-
-router.delete("/:id", deleteCategoryController);
+router.delete(
+  "/:id",
+  authenticateUser,
+  authorizeRoles("Admin"),
+  deleteCategoryController
+);
 
 export default router;

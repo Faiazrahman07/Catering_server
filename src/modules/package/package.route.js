@@ -1,12 +1,35 @@
 import express from "express";
-import { createPackageController ,deletePackageController,getAllPackagesController,getPackageByIdController,updatePackageController} from "./package.controller.js";
+import { createPackageController ,deletePackageController,getAllPackagesController,getPackageByIdController,updatePackageController,getManagerPackagesController} from "./package.controller.js";
+import { authenticateUser } from "../auth/auth.middleware.js";
+import { authorizeRoles } from "../auth/role.middleware.js";
 
 const router = express.Router();
 
-router.post("/", createPackageController);
+router.post(
+  "/",
+  authenticateUser,
+  authorizeRoles("CateringManager"),
+  createPackageController
+);
 router.get("/", getAllPackagesController);
 router.get("/:id", getPackageByIdController);
-router.put("/:id", updatePackageController);
-router.delete("/:id",deletePackageController)
+router.put(
+  "/:id",
+  authenticateUser,
+  authorizeRoles("CateringManager"),
+  updatePackageController
+);
 
+router.delete(
+  "/:id",
+  authenticateUser,
+  authorizeRoles("CateringManager"),
+  deletePackageController
+);
+router.get(
+  "/manager-packages",
+  authenticateUser,
+  authorizeRoles("CateringManager"),
+  getManagerPackagesController
+);
 export default router;

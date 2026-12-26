@@ -9,7 +9,7 @@ const app = express();
 app.use("/api/packages", packageRoutes);
 app.use("/api/category", categoryRoutes);
 app.use("/api/bookings",  bookingRoutes)
-app.all("/api/auth/*", toNodeHandler(auth));;
+app.all("/api/auth/*splat", toNodeHandler(auth));;
 
 app.use(cors());
 app.use(express.json());

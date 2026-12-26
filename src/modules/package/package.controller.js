@@ -1,8 +1,11 @@
-import { createPackage ,getAllPackages,getPackageById,updatePackage,deletePackage} from "./package.service.js";
+import { createPackage ,getAllPackages,getPackageById,updatePackage,deletePackage,getManagerPackages} from "./package.service.js";
 
 export const createPackageController = async (req, res) => {
   try {
-    const packageData = req.body;
+    const packageData ={ 
+      ...req.body,
+    managerId: req.user.id,
+    }
 
     const result = await createPackage(packageData);
 
@@ -67,9 +70,10 @@ export const getPackageByIdController = async (req, res) => {
 export const updatePackageController = async (req, res) => {
   try {
     const { id } = req.params;
-    const packageData = req.body;
+    const { managerId, ...packageData } = req.body;
 
-    const result = await updatePackage(id, packageData);
+    const result = await updatePackage(id, packageData,
+  req.user.id);
 
     if (result.matchedCount === 0) {
       return res.status(404).send({
@@ -96,7 +100,7 @@ export const deletePackageController = async (req, res) => {
   try {
     const { id } = req.params;
 
-    const result = await deletePackage(id);
+  const result = await deletePackage(id, req.user.id);
 
     if (result.deletedCount === 0) {
       return res.status(404).send({
@@ -114,6 +118,24 @@ export const deletePackageController = async (req, res) => {
       success: false,
       message: "Failed to delete package",
       error: error.message,
+    });
+  }
+};
+
+export const getManagerPackagesController = async (req, res) => {
+  try {
+    const managerId = req.user.id;
+
+    const packages = await getManagerPackages(managerId);
+
+    res.status(200).send({
+      success: true,
+      data: packages,
+    });
+  } catch (error) {
+    res.status(500).send({
+      success: false,
+      message: error.message,
     });
   }
 };

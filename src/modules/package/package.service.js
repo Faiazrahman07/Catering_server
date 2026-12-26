@@ -18,18 +18,33 @@ export const getPackageById = async (id) => {
 
   return result;
 };
-export const updatePackage = async (id, packageData) => {
+export const updatePackage = async (id, packageData, managerId) => {
   const result = await packageCollection().updateOne(
-    { _id: new ObjectId(id) },
-    { $set: packageData }
+    {
+      _id: new ObjectId(id),
+      managerId,
+    },
+    {
+      $set: packageData,
+    }
   );
 
   return result;
 };
-export const deletePackage = async (id) => {
+export const deletePackage = async (id, managerId) => {
   const result = await packageCollection().deleteOne({
     _id: new ObjectId(id),
+    managerId,
   });
 
   return result;
 };
+
+export const getManagerPackages = async (managerId) => {
+  const result = await packageCollection()
+    .find({ managerId })
+    .toArray();
+
+  return result;
+};
+
