@@ -5,11 +5,13 @@ import categoryRoutes from "./modules/category/category.route.js";
 import bookingRoutes from "./modules/bookings/booking.route.js";
 import { toNodeHandler } from "better-auth/node";
 import { auth } from "./modules/auth/auth.config.js";
+import adminRoutes from "./modules/admin/admin.route.js";
 const app = express();
 app.use("/api/packages", packageRoutes);
 app.use("/api/category", categoryRoutes);
-app.use("/api/bookings",  bookingRoutes)
-app.all("/api/auth/*splat", toNodeHandler(auth));;
+app.use("/api/bookings",  bookingRoutes);
+app.all("/api/auth/*splat", toNodeHandler(auth));
+app.use("/api/admin", adminRoutes);
 
 app.use(cors());
 app.use(express.json());
