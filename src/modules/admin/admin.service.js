@@ -156,3 +156,21 @@ export const updateManagerStatus = async (managerId, isActive) => {
 
   return result;
 };
+export const getManagerPackages = async (managerId) => {
+  const result = await packageCollection()
+    .find({
+      managerId,
+    })
+    .toArray();
+
+  return result;
+};
+export const getManagerBookings = async (managerId) => {
+  const result = await bookingCollection()
+    .find({
+      managerId,
+    })
+    .toArray();
+
+  return result;
+};

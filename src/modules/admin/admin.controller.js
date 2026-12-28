@@ -1,4 +1,4 @@
-import { updateUserRole ,getAllUsers,getAdminStatistics,getAllManagers,updateManagerStatus} from "./admin.service.js";
+import { updateUserRole ,getAllUsers,getAdminStatistics,getAllManagers,updateManagerStatus,getManagerPackages,getManagerBookings} from "./admin.service.js";
 
 const allowedRoles = ["Admin", "Customer", "CateringManager"];
 
@@ -114,6 +114,43 @@ export const updateManagerStatusController = async (req, res) => {
       message: `Manager account ${
         isActive ? "activated" : "deactivated"
       } successfully!`,
+    });
+  } catch (error) {
+    res.status(500).send({
+      success: false,
+      message: error.message,
+    });
+  }
+};
+export const getManagerPackagesController = async (req, res) => {
+  try {
+    const { id } = req.params;
+
+    const result = await getManagerPackages(id);
+
+    res.status(200).send({
+      success: true,
+      totalPackages: result.length,
+      data: result,
+    });
+  } catch (error) {
+    res.status(500).send({
+      success: false,
+      message: error.message,
+    });
+  }
+};
+
+export const getManagerBookingsController = async (req, res) => {
+  try {
+    const { id } = req.params;
+
+    const result = await getManagerBookings(id);
+
+    res.status(200).send({
+      success: true,
+      totalBookings: result.length,
+      data: result,
     });
   } catch (error) {
     res.status(500).send({
