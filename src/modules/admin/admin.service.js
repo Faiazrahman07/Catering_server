@@ -1,5 +1,6 @@
 import { userCollection } from "./admin.model.js";
-
+import { packageCollection } from "../package/package.model.js";
+import { bookingCollection } from "../bookings/booking.model.js";
 export const updateUserRole = async (userId, role) => {
   const result = await userCollection().updateOne(
     { _id: userId },
@@ -31,4 +32,81 @@ export const getAllUsers = async () => {
     .toArray();
 
   return result;
+};
+export const getTotalUsers = async () => {
+  const result = await userCollection().countDocuments({
+       role:"Customer",
+  });
+
+  return result;
+};
+
+export const getTotalManagers = async () => {
+  const result = await userCollection().countDocuments({
+    role: "CateringManager",
+  });
+
+  return result;
+};
+
+export const getTotalPackages = async () => {
+  const result = await packageCollection().countDocuments();
+
+  return result;
+};
+
+export const getTotalBookings = async () => {
+  const result = await bookingCollection().countDocuments();
+
+  return result;
+};
+
+
+export const getTotalRevenue = async () => {
+  const result = await bookingCollection()
+    .aggregate([
+      {
+        $match: {
+          paymentStatus: "Paid",
+        },
+      },
+      {
+        $group: {
+          _id: null,
+          totalRevenue: {
+            $sum: "$totalAmount",
+          },
+        },
+      },
+    ])
+    .toArray();
+
+  return result[0]?.totalRevenue || 0;
+};
+
+export const getAdminStatistics = async () => {
+  const [
+    totalUsers,
+    totalCustomers,
+    totalManagers,
+    totalPackages,
+    totalBookings,
+    totalRevenue,
+  ] = await Promise.all([
+    getTotalUsers(),
+    getTotalCustomers(),
+    getTotalManagers(),
+    getTotalPackages(),
+    getTotalBookings(),
+    getTotalRevenue(),
+  ]);
+
+  return {
+    totalUsers,
+    totalCustomers,
+    totalManagers,
+    totalPackages,
+    totalBookings,
+    totalRevenue,
+  };
 };

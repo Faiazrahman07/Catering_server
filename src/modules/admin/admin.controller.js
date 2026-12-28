@@ -1,4 +1,4 @@
-import { updateUserRole ,getAllUsers} from "./admin.service.js";
+import { updateUserRole ,getAllUsers,getAdminStatistics} from "./admin.service.js";
 
 const allowedRoles = ["Admin", "Customer", "CateringManager"];
 
@@ -48,6 +48,21 @@ export const getAllUsersController = async (req, res) => {
       success: true,
       totalUsers: users.length,
       data: users,
+    });
+  } catch (error) {
+    res.status(500).send({
+      success: false,
+      message: error.message,
+    });
+  }
+};
+export const getAdminStatisticsController = async (req, res) => {
+  try {
+    const statistics = await getAdminStatistics();
+
+    res.status(200).send({
+      success: true,
+      data: statistics,
     });
   } catch (error) {
     res.status(500).send({
