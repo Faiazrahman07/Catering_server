@@ -92,6 +92,7 @@ export const getAdminStatistics = async () => {
     totalPackages,
     totalBookings,
     totalRevenue,
+     totalCompletedEvents,
   ] = await Promise.all([
     getTotalUsers(),
     getTotalCustomers(),
@@ -99,6 +100,7 @@ export const getAdminStatistics = async () => {
     getTotalPackages(),
     getTotalBookings(),
     getTotalRevenue(),
+      getTotalCompletedEvents(),
   ]);
 
   return {
@@ -108,5 +110,11 @@ export const getAdminStatistics = async () => {
     totalPackages,
     totalBookings,
     totalRevenue,
+     totalCompletedEvents,
   };
+};
+export const getTotalCompletedEvents = async () => {
+  return await bookingCollection().countDocuments({
+    bookingStatus: "Completed",
+  });
 };
