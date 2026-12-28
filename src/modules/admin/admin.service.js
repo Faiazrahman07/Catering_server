@@ -118,3 +118,41 @@ export const getTotalCompletedEvents = async () => {
     bookingStatus: "Completed",
   });
 };
+
+export const getAllManagers = async () => {
+  const result = await userCollection()
+    .find(
+      {
+        role: "CateringManager",
+      },
+      {
+        projection: {
+          name: 1,
+          email: 1,
+          image: 1,
+          role: 1,
+          createdAt: 1,
+        },
+      }
+    )
+    .toArray();
+
+  return result;
+};
+
+export const updateManagerStatus = async (managerId, isActive) => {
+  const result = await userCollection().updateOne(
+    {
+      _id: managerId,
+      role: "CateringManager",
+    },
+    {
+      $set: {
+        isActive,
+        updatedAt: new Date(),
+      },
+    }
+  );
+
+  return result;
+};

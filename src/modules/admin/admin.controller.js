@@ -1,4 +1,4 @@
-import { updateUserRole ,getAllUsers,getAdminStatistics} from "./admin.service.js";
+import { updateUserRole ,getAllUsers,getAdminStatistics,getAllManagers,updateManagerStatus} from "./admin.service.js";
 
 const allowedRoles = ["Admin", "Customer", "CateringManager"];
 
@@ -63,6 +63,57 @@ export const getAdminStatisticsController = async (req, res) => {
     res.status(200).send({
       success: true,
       data: statistics,
+    });
+  } catch (error) {
+    res.status(500).send({
+      success: false,
+      message: error.message,
+    });
+  }
+};
+export const getAllManagersController = async (req, res) => {
+  try {
+    const result = await getAllManagers();
+
+    res.status(200).send({
+      success: true,
+      totalManagers: result.length,
+      data: result,
+    });
+  } catch (error) {
+    res.status(500).send({
+      success: false,
+      message: error.message,
+    });
+  }
+};
+
+export const updateManagerStatusController = async (req, res) => {
+  try {
+    const { isActive } = req.body;
+    const { id } = req.params;
+
+    if (typeof isActive !== "boolean") {
+      return res.status(400).send({
+        success: false,
+        message: "isActive must be true or false!",
+      });
+    }
+
+    const result = await updateManagerStatus(id, isActive);
+
+    if (result.matchedCount === 0) {
+      return res.status(404).send({
+        success: false,
+        message: "Manager not found!",
+      });
+    }
+
+    res.status(200).send({
+      success: true,
+      message: `Manager account ${
+        isActive ? "activated" : "deactivated"
+      } successfully!`,
     });
   } catch (error) {
     res.status(500).send({

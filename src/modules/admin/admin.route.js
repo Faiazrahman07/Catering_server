@@ -1,5 +1,5 @@
 import express from "express";
-import { updateUserRoleController ,getAllUsersController,getAdminStatisticsController } from "./admin.controller.js";
+import { updateUserRoleController ,getAllUsersController,getAdminStatisticsController ,getAllManagersController,updateManagerStatusController} from "./admin.controller.js";
 import { authenticateUser } from "../auth/auth.middleware.js";
 import { authorizeRoles } from "../auth/role.middleware.js";
 
@@ -22,5 +22,17 @@ router.get(
   authenticateUser,
   authorizeRoles("Admin"),
   getAdminStatisticsController
+);
+router.get(
+  "/managers",
+  authenticateUser,
+  authorizeRoles("Admin"),
+  getAllManagersController
+);
+router.patch(
+  "/managers/:id/status",
+  authenticateUser,
+  authorizeRoles("Admin"),
+  updateManagerStatusController
 );
 export default router;
