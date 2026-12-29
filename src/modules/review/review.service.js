@@ -1,5 +1,5 @@
 import { ObjectId } from "mongodb";
-import { bookingCollection } from "../booking/booking.model.js";
+import { bookingCollection } from "../bookings/booking.model.js";
 import { reviewCollection } from "./review.model.js";
 
 export const createReview = async (bookingId, customerId, comment) => {

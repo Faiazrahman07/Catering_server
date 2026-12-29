@@ -1,5 +1,5 @@
 import { fromNodeHeaders } from "better-auth/node";
-import { auth } from "./auth.config.js";
+import { auth } from "../modules/auth/auth.config.js";
 
 export const authenticateUser = async (req, res, next) => {
   try {

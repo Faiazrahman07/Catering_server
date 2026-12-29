@@ -1,4 +1,4 @@
-import { updateUserRole ,getAllUsers,getAdminStatistics,getAllManagers,updateManagerStatus,getManagerPackages,getManagerBookings} from "./admin.service.js";
+import { updateUserRole ,getAllUsers,getAdminStatistics,getAllManagers,updateManagerStatus,getManagerPackages,getManagerBookings,searchCustomers,getCustomerDetails,getMonthlyRevenue,getPopularPackages,getManagerBookingStatistics} from "./admin.service.js";
 
 const allowedRoles = ["Admin", "Customer", "CateringManager"];
 
@@ -150,6 +150,112 @@ export const getManagerBookingsController = async (req, res) => {
     res.status(200).send({
       success: true,
       totalBookings: result.length,
+      data: result,
+    });
+  } catch (error) {
+    res.status(500).send({
+      success: false,
+      message: error.message,
+    });
+  }
+};
+export const searchCustomersController = async (req, res) => {
+  try {
+    const { search } = req.query;
+
+    const result = await searchCustomers(search || "");
+
+    res.status(200).send({
+      success: true,
+      totalCustomers: result.length,
+      data: result,
+    });
+  } catch (error) {
+    res.status(500).send({
+      success: false,
+      message: error.message,
+    });
+  }
+};
+export const getCustomerDetailsController = async (req, res) => {
+  try {
+    const { id } = req.params;
+
+    const result = await getCustomerDetails(id);
+
+    if (!result) {
+      return res.status(404).send({
+        success: false,
+        message: "Customer not found!",
+      });
+    }
+
+    res.status(200).send({
+      success: true,
+      data: result,
+    });
+  } catch (error) {
+    res.status(500).send({
+      success: false,
+      message: error.message,
+    });
+  }
+};
+
+export const getMonthlyRevenueController = async (req, res) => {
+  try {
+    const result = await getMonthlyRevenue();
+
+    res.status(200).send({
+      success: true,
+      data: result,
+    });
+  } catch (error) {
+    res.status(500).send({
+      success: false,
+      message: error.message,
+    });
+  }
+};
+
+export const getBookingStatusDistributionController = async (req, res) => {
+  try {
+    const result = await getBookingStatusDistribution();
+
+    res.status(200).send({
+      success: true,
+      data: result,
+    });
+  } catch (error) {
+    res.status(500).send({
+      success: false,
+      message: error.message,
+    });
+  }
+};
+export const getPopularPackagesController = async (req, res) => {
+  try {
+    const result = await getPopularPackages();
+
+    res.status(200).send({
+      success: true,
+      totalPackages: result.length,
+      data: result,
+    });
+  } catch (error) {
+    res.status(500).send({
+      success: false,
+      message: error.message,
+    });
+  }
+};
+export const getManagerBookingStatisticsController = async (req, res) => {
+  try {
+    const result = await getManagerBookingStatistics();
+
+    res.status(200).send({
+      success: true,
+      totalManagers: result.length,
       data: result,
     });
   } catch (error) {

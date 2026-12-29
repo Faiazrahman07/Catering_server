@@ -1,10 +1,15 @@
 import express from "express";
-import { updateUserRoleController ,getAllUsersController,getAdminStatisticsController ,getAllManagersController,updateManagerStatusController,getManagerPackagesController ,getManagerBookingsController} from "./admin.controller.js";
-import { authenticateUser } from "../auth/auth.middleware.js";
-import { authorizeRoles } from "../auth/role.middleware.js";
+import { updateUserRoleController ,getAllUsersController,getAdminStatisticsController ,getAllManagersController,updateManagerStatusController,getManagerPackagesController ,getManagerBookingsController,searchCustomersController,getCustomerDetailsController,getPopularPackagesController,getMonthlyRevenueController,getBookingStatusDistributionController,getManagerBookingStatisticsController} from "./admin.controller.js";
+import { authenticateUser } from "../../middlewares/auth.middleware.js";
+import { authorizeRoles } from "../../middlewares/role.middleware.js";
 
 const router = express.Router();
-
+router.get(
+  "/customers/:id",
+  authenticateUser,
+  authorizeRoles("Admin"),
+  getCustomerDetailsController
+);
 router.patch(
   "/users/:id/role",
   authenticateUser,
@@ -47,5 +52,37 @@ router.get(
   authenticateUser,
   authorizeRoles("Admin"),
   getManagerBookingsController
+);
+router.get(
+  "/customers/search",
+  authenticateUser,
+  authorizeRoles("Admin"),
+  searchCustomersController
+);
+
+router.get(
+  "/analytics/monthly-revenue",
+  authenticateUser,
+  authorizeRoles("Admin"),
+  getMonthlyRevenueController
+);
+router.get(
+  "/analytics/booking-status",
+  authenticateUser,
+  authorizeRoles("Admin"),
+  getBookingStatusDistributionController
+);
+router.get(
+  "/analytics/popular-packages",
+  authenticateUser,
+  authorizeRoles("Admin"),
+  getPopularPackagesController
+);
+
+router.get(
+  "/analytics/manager-bookings",
+  authenticateUser,
+  authorizeRoles("Admin"),
+  getManagerBookingStatisticsController
 );
 export default router;

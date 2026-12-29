@@ -1,12 +1,14 @@
 import "dotenv/config";
 import app from "./app.js";
 import { connectToMongoDB } from "./config/db.js";
-
+import { createPaymentIndexes } from "./modules/payment/payment.model.js";
 const PORT = process.env.PORT || 5000;
 
 const startServer = async () => {
   try {  
     const connectedClient = await connectToMongoDB();
+    await createPaymentIndexes();
+
   const database = connectedClient.db("caterpro");
   
     app.listen(PORT, () => {
