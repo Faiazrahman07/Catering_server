@@ -13,6 +13,13 @@ router.post(
   createPackageController
 );
 router.get("/", getAllPackagesController);
+router.get(
+  "/manager-packages",
+  authenticateUser,
+  authorizeRoles("CateringManager"),
+  getManagerPackagesController
+);
+export default router;
 router.get("/:id", getPackageByIdController);
 router.put(
   "/:id",
@@ -27,10 +34,3 @@ router.delete(
   authorizeRoles("CateringManager"),
   deletePackageController
 );
-router.get(
-  "/manager-packages",
-  authenticateUser,
-  authorizeRoles("CateringManager"),
-  getManagerPackagesController
-);
-export default router;

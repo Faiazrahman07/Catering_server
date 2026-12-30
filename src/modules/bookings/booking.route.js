@@ -4,21 +4,40 @@ import {
   getAllBookingsController,
   getBookingByIdController,
   updateBookingStatusController,
-    getMyBookingsController,
-    getManagerBookingsController,
+  getMyBookingsController,
+  getManagerBookingsController,
+  cancelBookingController,
 } from "./booking.controller.js";
+
 import { authenticateUser } from "../../middlewares/auth.middleware.js";
 import { authorizeRoles } from "../../middlewares/role.middleware.js";
 
 const router = express.Router();
 
-router.post("/", authenticateUser, authorizeRoles('customer'),createBookingController);
+
+router.post(
+  "/",
+  authenticateUser,
+  authorizeRoles("Customer"),
+  createBookingController
+);
+
+
 router.get(
   "/my-bookings",
   authenticateUser,
   authorizeRoles("Customer"),
   getMyBookingsController
 );
+
+router.get(
+  "/manager-bookings",
+  authenticateUser,
+  authorizeRoles("CateringManager"),
+  getManagerBookingsController
+);
+
+
 router.get(
   "/",
   authenticateUser,
@@ -26,19 +45,24 @@ router.get(
   getAllBookingsController
 );
 
-router.get("/:id", getBookingByIdController);
-
-
 router.patch(
   "/:id/status",
   authenticateUser,
   authorizeRoles("CateringManager"),
   updateBookingStatusController
 );
+
 router.get(
-  "/manager-bookings",
+  "/:id",
   authenticateUser,
-  authorizeRoles("CateringManager"),
-  getManagerBookingsController
+  getBookingByIdController
+);
+
+
+router.patch(
+  "/:id/cancel",
+  authenticateUser,
+  authorizeRoles("Customer"),
+  cancelBookingController
 );
 export default router;

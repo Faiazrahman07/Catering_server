@@ -1,17 +1,17 @@
 import { ObjectId } from "mongodb";
 import { randomUUID } from "crypto";
 import { client } from "../../config/db.js";
-import { sslcommerz } from "./payment.config.js";
+import { stripe } from "./payment.config.js";
 import { paymentCollection } from "./payment.model.js";
 import { bookingCollection } from "../bookings/booking.model.js";
 
+const CURRENCY = "bdt";
+
 export const initiatePayment = async (bookingId, user) => {
-  // Step 1: Validate Booking ID
   if (!ObjectId.isValid(bookingId)) {
     throw new Error("Invalid Booking ID!");
   }
 
-  // Step 2: Find Booking
   const booking = await bookingCollection().findOne({
     _id: new ObjectId(bookingId),
   });
@@ -20,70 +20,108 @@ export const initiatePayment = async (bookingId, user) => {
     throw new Error("Booking not found!");
   }
 
-  // Step 3: Check Booking Ownership
   if (booking.customerId !== user.id) {
     throw new Error("You cannot pay for this booking!");
   }
 
-  // Step 4: Check Booking Status
   if (booking.bookingStatus !== "Completed") {
     throw new Error("Payment is only allowed after service completion!");
   }
 
-  // Step 5: Check Payment Status
   if (booking.paymentStatus === "Paid") {
     throw new Error("This booking is already paid!");
   }
 
-  // Step 6: Check Existing Pending Payment
-  const existingPayment = await paymentCollection().findOne({
-    bookingId,
-    status: "Pending",
-  });
+const existingPayment = await paymentCollection().findOne({
+  bookingId,
+  status: "Pending",
+});
 
-  if (existingPayment) {
-    throw new Error("A payment is already processing!");
+if (existingPayment) {
+  if (existingPayment.stripeSessionId) {
+    const existingSession = await stripe.checkout.sessions.retrieve(
+      existingPayment.stripeSessionId
+    );
+
+    if (existingSession.status === "open" && existingSession.url) {
+      return {
+        paymentUrl: existingSession.url,
+        transactionId: existingPayment.transactionId,
+        sessionId: existingSession.id,
+      };
+    }
+
+    if (existingSession.status === "complete") {
+      if (existingSession.payment_status === "paid") {
+        await processSuccessfulPayment(existingSession);
+
+        throw new Error("This booking is already paid!");
+      }
+
+      throw new Error("Payment is still processing!");
+    }
+
+    if (existingSession.status === "expired") {
+      await paymentCollection().updateOne(
+        {
+          _id: existingPayment._id,
+          status: "Pending",
+        },
+        {
+          $set: {
+            status: "Failed",
+            failureReason: "Checkout session expired",
+            updatedAt: new Date(),
+          },
+        }
+      );
+    }
+  } else {
+    await paymentCollection().updateOne(
+      {
+        _id: existingPayment._id,
+        status: "Pending",
+      },
+      {
+        $set: {
+          status: "Failed",
+          failureReason: "Stripe session was not created",
+          updatedAt: new Date(),
+        },
+      }
+    );
+  }
+}
+
+  const amount = Number(booking.totalAmount);
+
+  if (!Number.isFinite(amount) || amount <= 0) {
+    throw new Error("Invalid booking payment amount!");
   }
 
-  // Step 7: Generate Transaction ID
+  const amountInSmallestUnit = Math.round(amount * 100);
+
+  if (!Number.isSafeInteger(amountInSmallestUnit)) {
+    throw new Error("Invalid payment amount!");
+  }
+
   const transactionId = randomUUID();
 
-  // Step 8: Prepare Payment Data
-  const paymentData = {
-    total_amount: booking.totalAmount,
-    currency: "BDT",
-    tran_id: transactionId,
+  let payment;
 
-    success_url: `${process.env.SERVER_URL}/api/payments/success`,
-    fail_url: `${process.env.SERVER_URL}/api/payments/fail`,
-    cancel_url: `${process.env.SERVER_URL}/api/payments/cancel`,
-    ipn_url: `${process.env.SERVER_URL}/api/payments/ipn`,
-
-    shipping_method: "NO",
-    product_name: "Catering Service",
-    product_category: "Catering",
-    product_profile: "general",
-
-    cus_name: user.name,
-    cus_email: user.email,
-    cus_add1: "Bangladesh",
-    cus_city: "Cumilla",
-    cus_country: "Bangladesh",
-    cus_phone: user.phone || "01700000000",
-  };
-
-  // Step 9: Save Payment
   try {
-    await paymentCollection().insertOne({
+    const result = await paymentCollection().insertOne({
       bookingId,
       customerId: user.id,
       managerId: booking.managerId,
       transactionId,
-      amount: booking.totalAmount,
+      amount,
       currency: "BDT",
       status: "Pending",
       createdAt: new Date(),
     });
+
+    payment = result.insertedId;
   } catch (error) {
     if (error.code === 11000) {
       throw new Error("A payment is already processing for this booking!");
@@ -92,71 +130,108 @@ export const initiatePayment = async (bookingId, user) => {
     throw error;
   }
 
-  // Step 10: Initialize SSLCommerz
   try {
-    const response = await sslcommerz.init(paymentData);
+    const session = await stripe.checkout.sessions.create({
+      mode: "payment",
 
-    if (!response?.GatewayPageURL) {
-      throw new Error("Failed to initialize payment session!");
-    }
+
+      customer_email: user.email,
+
+      line_items: [
+        {
+          price_data: {
+            currency: CURRENCY,
+            product_data: {
+              name: "CaterPro Catering Service",
+              description: "Completed catering booking payment",
+            },
+            unit_amount: amountInSmallestUnit,
+          },
+          quantity: 1,
+        },
+      ],
+
+      metadata: {
+        bookingId,
+        customerId: user.id,
+        paymentId: payment.toString(),
+        transactionId,
+      },
+
+      success_url: `${process.env.SERVER_URL}/api/payments/success?session_id={CHECKOUT_SESSION_ID}`,
+
+      cancel_url: `${process.env.SERVER_URL}/api/payments/cancel`,
+    });
+
+    await paymentCollection().updateOne(
+      { _id: payment },
+      {
+        $set: {
+          stripeSessionId: session.id,
+          updatedAt: new Date(),
+        },
+      }
+    );
 
     return {
-      paymentUrl: response.GatewayPageURL,
+      paymentUrl: session.url,
       transactionId,
+      sessionId: session.id,
     };
   } catch (error) {
-    // Mark failed if gateway session initialization fails
+    console.error("Stripe Checkout Initialization Error:", error);
+
     await paymentCollection().updateOne(
       {
-        transactionId,
+        _id: payment,
         status: "Pending",
       },
       {
         $set: {
           status: "Failed",
-          updatedAt: new Date(),
           failureReason: error.message,
+          updatedAt: new Date(),
         },
       }
     );
 
-    throw new Error("Payment initialization failed!");
+    throw error;
   }
 };
-export const verifyPayment = async (val_id) => {
-  // Step 1: Verify transaction with SSLCommerz
-  const validation = await sslcommerz.validate({
-    val_id,
-  });
 
-  // Step 2: Check transaction status
-  if (!["VALID", "VALIDATED"].includes(validation.status)) {
-    throw new Error("Payment verification failed!");
+const processSuccessfulPayment = async (stripeSession) => {
+  if (stripeSession.payment_status !== "paid") {
+    throw new Error("Payment is not completed!");
   }
 
-  // Step 3: Check transaction risk
-  if (Number(validation.risk_level) === 1) {
-    throw new Error("Payment is under risk review!");
+  const {
+    bookingId,
+    customerId,
+    paymentId,
+    transactionId,
+  } = stripeSession.metadata || {};
+
+  if (
+    !ObjectId.isValid(bookingId) ||
+    !ObjectId.isValid(paymentId)
+  ) {
+    throw new Error("Invalid payment metadata!");
   }
 
-  // Step 4: Find payment
+  if (stripeSession.currency !== CURRENCY) {
+    throw new Error("Payment currency mismatch!");
+  }
+
   const payment = await paymentCollection().findOne({
-    transactionId: validation.tran_id,
+    _id: new ObjectId(paymentId),
+    transactionId,
+    stripeSessionId: stripeSession.id,
   });
 
   if (!payment) {
     throw new Error("Payment record not found!");
   }
 
-  // Step 5: Check amount and currency
-  if (
-    Number(validation.amount) !== Number(payment.amount) ||
-    validation.currency !== payment.currency
-  ) {
-    throw new Error("Payment amount or currency mismatch!");
-  }
-
-  // Step 6: Prevent duplicate verification
   if (payment.status === "Paid") {
     return {
       message: "Payment already verified!",
@@ -168,29 +243,32 @@ export const verifyPayment = async (val_id) => {
     throw new Error("Payment is not pending!");
   }
 
-  // Step 7: Find booking
   const booking = await bookingCollection().findOne({
-    _id: new ObjectId(payment.bookingId),
+    _id: new ObjectId(bookingId),
+    customerId,
   });
 
   if (!booking) {
     throw new Error("Booking not found!");
   }
 
+  const expectedAmount = Math.round(
+    Number(booking.totalAmount) * 100
+  );
+
   if (
     booking.bookingStatus !== "Completed" ||
     booking.paymentStatus !== "Unpaid" ||
-    Number(booking.totalAmount) !== Number(payment.amount)
+    Number(booking.totalAmount) !== Number(payment.amount) ||
+    stripeSession.amount_total !== expectedAmount
   ) {
-    throw new Error("Booking verification failed!");
+    throw new Error("Booking or payment verification failed!");
   }
 
-  // Step 8: Start MongoDB Transaction
-  const session = client.startSession();
+  const dbSession = client.startSession();
 
   try {
-    await session.withTransaction(async () => {
-      // Update Payment Collection
+    await dbSession.withTransaction(async () => {
       const paymentResult = await paymentCollection().updateOne(
         {
           _id: payment._id,
@@ -199,19 +277,21 @@ export const verifyPayment = async (val_id) => {
         {
           $set: {
             status: "Paid",
-            validationId: validation.val_id,
-            bankTransactionId: validation.bank_tran_id,
+            stripePaymentIntentId:
+              typeof stripeSession.payment_intent === "string"
+                ? stripeSession.payment_intent
+                : stripeSession.payment_intent?.id,
             paidAt: new Date(),
+            updatedAt: new Date(),
           },
         },
-        { session }
+        { session: dbSession }
       );
 
       if (paymentResult.modifiedCount !== 1) {
         throw new Error("Payment could not be updated!");
       }
 
-      // Update Booking Collection
       const bookingResult = await bookingCollection().updateOne(
         {
           _id: booking._id,
@@ -223,7 +303,7 @@ export const verifyPayment = async (val_id) => {
             paymentStatus: "Paid",
           },
         },
-        { session }
+        { session: dbSession }
       );
 
       if (bookingResult.modifiedCount !== 1) {
@@ -236,12 +316,49 @@ export const verifyPayment = async (val_id) => {
       transactionId: payment.transactionId,
     };
   } finally {
-    // Step 9: End MongoDB Session
-    await session.endSession();
+    await dbSession.endSession();
   }
 };
+
+export const verifyPayment = async (sessionId) => {
+  if (!sessionId) {
+    throw new Error("Stripe Session ID is required!");
+  }
+
+  const stripeSession = await stripe.checkout.sessions.retrieve(
+    sessionId
+  );
+
+  return await processSuccessfulPayment(stripeSession);
+};
+
+export const handleStripeWebhook = async (event) => {
+  if (event.type === "checkout.session.completed") {
+    return await processSuccessfulPayment(event.data.object);
+  }
+
+  if (event.type === "checkout.session.expired") {
+    const stripeSession = event.data.object;
+
+    await paymentCollection().updateOne(
+      {
+        stripeSessionId: stripeSession.id,
+        status: "Pending",
+      },
+      {
+        $set: {
+          status: "Failed",
+          failureReason: "Checkout session expired",
+          updatedAt: new Date(),
+        },
+      }
+    );
+  }
+
+  return { received: true };
+};
+
 export const updatePaymentStatus = async (transactionId, status) => {
-  // Step 1: Find payment
   const payment = await paymentCollection().findOne({
     transactionId,
   });
@@ -250,12 +367,10 @@ export const updatePaymentStatus = async (transactionId, status) => {
     throw new Error("Payment record not found!");
   }
 
-  // Step 2: Prevent changing an already paid payment
   if (payment.status === "Paid") {
     throw new Error("This payment is already completed!");
   }
 
-  // Step 3: Update payment status
   const result = await paymentCollection().updateOne(
     {
       _id: payment._id,
@@ -278,35 +393,24 @@ export const updatePaymentStatus = async (transactionId, status) => {
     status,
   };
 };
+
 export const getCustomerPaymentHistory = async (customerId) => {
-  const payments = await paymentCollection()
-    .find({
-      customerId,
-    })
+  return await paymentCollection()
+    .find({ customerId })
     .sort({ createdAt: -1 })
     .toArray();
-
-  return payments;
 };
 
 export const getAllPayments = async () => {
-  const payments = await paymentCollection()
+  return await paymentCollection()
     .find({})
     .sort({ createdAt: -1 })
     .toArray();
-
-  return payments;
 };
 
-
-// Manager Payment History
 export const getManagerPaymentHistory = async (managerId) => {
-  const payments = await paymentCollection()
-    .find({
-      managerId,
-    })
+  return await paymentCollection()
+    .find({ managerId })
     .sort({ createdAt: -1 })
     .toArray();
-
-  return payments;
 };

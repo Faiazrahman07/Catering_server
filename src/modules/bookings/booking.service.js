@@ -1,6 +1,8 @@
 import { ObjectId } from "mongodb";
 import { bookingCollection } from "./booking.model.js";
 import { packageCollection } from "../package/package.model.js";
+
+// Create Booking
 export const createBooking = async (bookingData) => {
   const { packageId, guestCount } = bookingData;
 
@@ -18,7 +20,6 @@ export const createBooking = async (bookingData) => {
     throw new Error("Invalid guest count!");
   }
 
-  
   const pricePerPerson = Number(selectedPackage.pricePerPerson);
 
   if (!Number.isFinite(pricePerPerson) || pricePerPerson <= 0) {
@@ -30,7 +31,7 @@ export const createBooking = async (bookingData) => {
   const newBooking = {
     ...bookingData,
     packageId: new ObjectId(packageId),
-      managerId: selectedPackage.managerId, 
+    managerId: selectedPackage.managerId,
     guestCount: totalGuests,
     pricePerPerson,
     totalAmount,
@@ -44,29 +45,20 @@ export const createBooking = async (bookingData) => {
   return result;
 };
 
+// Get All Bookings
 export const getAllBookings = async () => {
-  const result = await bookingCollection().find().toArray();
-  return result;
+  return await bookingCollection().find().toArray();
 };
 
+// Get Booking By ID
 export const getBookingById = async (id) => {
-  const result = await bookingCollection().findOne({
+  return await bookingCollection().findOne({
     _id: new ObjectId(id),
   });
-
-  return result;
 };
 
-
-export const updateBookingStatus = async (id, status,managerId) => {
-  const allowedTransitions = {
-    Pending: ["Confirmed", "Rejected"],
-    Confirmed: ["Preparation"],
-    Preparation: ["In Progress"],
-    "In Progress": ["Completed"],
-    managerId,
-  };
-
+// Update Booking Status (Manager)
+export const updateBookingStatus = async (id, status, managerId) => {
   const booking = await bookingCollection().findOne({
     _id: new ObjectId(id),
   });
@@ -74,6 +66,18 @@ export const updateBookingStatus = async (id, status,managerId) => {
   if (!booking) {
     throw new Error("Booking not found!");
   }
+
+  // Verify booking ownership
+  if (booking.managerId !== managerId) {
+    throw new Error("You cannot update this booking!");
+  }
+
+  const allowedTransitions = {
+    Pending: ["Confirmed", "Rejected"],
+    Confirmed: ["Preparation"],
+    Preparation: ["In Progress"],
+    "In Progress": ["Completed"],
+  };
 
   const nextStatuses = allowedTransitions[booking.bookingStatus];
 
@@ -95,18 +99,53 @@ export const updateBookingStatus = async (id, status,managerId) => {
 
   return result;
 };
+
 // Get My Bookings
 export const getMyBookings = async (customerId) => {
-  const result = await bookingCollection()
+  return await bookingCollection()
     .find({ customerId })
     .toArray();
-
-  return result;
 };
+
+// Get Manager Bookings
 export const getManagerBookings = async (managerId) => {
-  const result = await bookingCollection()
+  return await bookingCollection()
     .find({ managerId })
     .toArray();
+};
+
+// Cancel Booking (Customer)
+export const cancelBooking = async (bookingId, customerId) => {
+  const booking = await bookingCollection().findOne({
+    _id: new ObjectId(bookingId),
+    customerId,
+  });
+
+  if (!booking) {
+    throw new Error("Booking not found!");
+  }
+
+  if (booking.bookingStatus !== "Pending") {
+    throw new Error("Only pending bookings can be cancelled!");
+  }
+
+  const result = await bookingCollection().updateOne(
+    {
+      _id: new ObjectId(bookingId),
+      customerId,
+      bookingStatus: "Pending",
+    },
+    {
+      $set: {
+        bookingStatus: "Cancelled",
+        updatedAt: new Date(),
+      },
+    }
+  );
+
+  if (result.modifiedCount === 0) {
+    throw new Error("Booking cancellation failed!");
+  }
 
   return result;
 };

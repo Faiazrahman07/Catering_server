@@ -1,12 +1,7 @@
-import SSLCommerzPayment from "sslcommerz-lts";
+import Stripe from "stripe";
 
-const store_id = process.env.SSLCOMMERZ_STORE_ID;
-const store_passwd = process.env.SSLCOMMERZ_STORE_PASSWORD;
+if (!process.env.STRIPE_SECRET_KEY) {
+  throw new Error("STRIPE_SECRET_KEY is missing from environment variables");
+}
 
-const is_live = process.env.SSLCOMMERZ_IS_LIVE === "true";
-
-export const sslcommerz = new SSLCommerzPayment(
-  store_id,
-  store_passwd,
-  is_live
-);
+export const stripe = new Stripe(process.env.STRIPE_SECRET_KEY);

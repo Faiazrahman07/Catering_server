@@ -1,11 +1,86 @@
-import { createPackage ,getAllPackages,getPackageById,updatePackage,deletePackage,getManagerPackages} from "./package.service.js";
-
+import {
+  createPackage,
+  getAllPackages,
+  getPackageById,
+  updatePackage,
+  deletePackage,
+  getManagerPackages,
+} from "./package.service.js";
+import { ObjectId } from "mongodb";
+import { categoryCollection } from "../category/category.model.js";
+// Create Package
 export const createPackageController = async (req, res) => {
   try {
-    const packageData ={ 
-      ...req.body,
-    managerId: req.user.id,
+    const {
+      name,
+      description,
+        image,
+      categoryId,
+      pricePerPerson,
+      minGuests,
+      maxGuests,
+      menuItems,
+      isAvailable,
+    } = req.body;
+
+    // Required field validation
+    if (
+      !name ||
+      !description ||
+      !categoryId ||
+      pricePerPerson === undefined ||
+      minGuests === undefined ||
+      maxGuests === undefined
+    ) {
+      return res.status(400).send({
+        success: false,
+        message: "All required fields must be provided!",
+      });
     }
+// Check whether category exists
+const category = await categoryCollection().findOne({
+  _id: new ObjectId(categoryId),
+});
+
+if (!category) {
+  return res.status(404).send({
+    success: false,
+    message: "Category not found!",
+  });
+}
+    // Number validation
+    const price = Number(pricePerPerson);
+    const min = Number(minGuests);
+    const max = Number(maxGuests);
+
+    if (
+      !Number.isFinite(price) ||
+      !Number.isInteger(min) ||
+      !Number.isInteger(max) ||
+      price <= 0 ||
+      min <= 0 ||
+      max < min
+    ) {
+      return res.status(400).send({
+        success: false,
+        message: "Invalid price or guest limit!",
+      });
+    }
+
+    const packageData = {
+      name: name.trim(),
+      description: description.trim(),
+      categoryId,
+        image,
+      pricePerPerson: price,
+      minGuests: min,
+      maxGuests: max,
+      menuItems: Array.isArray(menuItems) ? menuItems : [],
+      isAvailable: isAvailable ?? true,
+      managerId: req.user.id,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    };
 
     const result = await createPackage(packageData);
 
@@ -22,6 +97,8 @@ export const createPackageController = async (req, res) => {
     });
   }
 };
+
+// Get All Packages
 export const getAllPackagesController = async (req, res) => {
   try {
     const result = await getAllPackages();
@@ -40,6 +117,7 @@ export const getAllPackagesController = async (req, res) => {
   }
 };
 
+// Get Package By ID
 export const getPackageByIdController = async (req, res) => {
   try {
     const { id } = req.params;
@@ -66,14 +144,20 @@ export const getPackageByIdController = async (req, res) => {
     });
   }
 };
-// Update Package Controller
+
+// Update Package
 export const updatePackageController = async (req, res) => {
   try {
     const { id } = req.params;
     const { managerId, ...packageData } = req.body;
 
-    const result = await updatePackage(id, packageData,
-  req.user.id);
+    delete packageData._id;
+    delete packageData.createdAt;
+
+    const result = await updatePackage(id, {
+      ...packageData,
+      updatedAt: new Date(),
+    }, req.user.id);
 
     if (result.matchedCount === 0) {
       return res.status(404).send({
@@ -96,11 +180,12 @@ export const updatePackageController = async (req, res) => {
   }
 };
 
+// Delete Package
 export const deletePackageController = async (req, res) => {
   try {
     const { id } = req.params;
 
-  const result = await deletePackage(id, req.user.id);
+    const result = await deletePackage(id, req.user.id);
 
     if (result.deletedCount === 0) {
       return res.status(404).send({
@@ -122,6 +207,7 @@ export const deletePackageController = async (req, res) => {
   }
 };
 
+// Get Manager Packages
 export const getManagerPackagesController = async (req, res) => {
   try {
     const managerId = req.user.id;

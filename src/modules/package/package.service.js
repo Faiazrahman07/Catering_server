@@ -7,7 +7,9 @@ export const createPackage = async (packageData) => {
 };
 
 export const getAllPackages = async () => {
-  const result = await packageCollection().find().toArray();
+  const result = await packageCollection()
+    .find({ isAvailable: true })
+    .toArray();
 
   return result;
 };

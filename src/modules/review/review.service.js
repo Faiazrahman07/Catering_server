@@ -3,7 +3,7 @@ import { bookingCollection } from "../bookings/booking.model.js";
 import { reviewCollection } from "./review.model.js";
 
 export const createReview = async (bookingId, customerId, comment) => {
-  // 1. Booking খুঁজে বের করা
+ 
   const booking = await bookingCollection().findOne({
     _id: new ObjectId(bookingId),
     customerId,
@@ -13,12 +13,9 @@ export const createReview = async (bookingId, customerId, comment) => {
     throw new Error("Booking not found!");
   }
 
-  // 2. Booking Completed কি না যাচাই
   if (booking.bookingStatus !== "Completed") {
     throw new Error("You can only review completed bookings!");
   }
-
-  // 3. আগে Review দেওয়া হয়েছে কি না যাচাই
   const existingReview = await reviewCollection().findOne({
     bookingId: booking._id,
   });
@@ -27,7 +24,6 @@ export const createReview = async (bookingId, customerId, comment) => {
     throw new Error("You have already reviewed this booking!");
   }
 
-  // 4. Review তৈরি
   const reviewData = {
     bookingId: booking._id,
     customerId,
@@ -38,4 +34,13 @@ export const createReview = async (bookingId, customerId, comment) => {
   };
 
   return await reviewCollection().insertOne(reviewData);
+};
+
+export const getMyReviews = async (customerId) => {
+  const reviews = await reviewCollection()
+    .find({ customerId })
+    .sort({ createdAt: -1 })
+    .toArray();
+
+  return reviews;
 };

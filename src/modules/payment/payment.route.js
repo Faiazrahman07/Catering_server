@@ -3,9 +3,8 @@ import express from "express";
 import {
   initiatePaymentController,
   paymentSuccessController,
-  paymentFailController,
   paymentCancelController,
-  paymentIPNController,
+  stripeWebhookController,
   getCustomerPaymentHistoryController,
   getManagerPaymentHistoryController,
   getAllPaymentsController,
@@ -16,7 +15,7 @@ import { authorizeRoles } from "../../middlewares/role.middleware.js";
 
 const router = express.Router();
 
-// Customer Initiates Payment
+
 router.post(
   "/initiate",
   authenticateUser,
@@ -25,10 +24,12 @@ router.post(
 );
 
 
-router.post("/success", paymentSuccessController);
-router.post("/fail", paymentFailController);
-router.post("/cancel", paymentCancelController);
-router.post("/ipn", paymentIPNController);
+router.get("/success", paymentSuccessController);
+
+
+router.get("/cancel", paymentCancelController);
+
+router.post("/webhook", express.raw({ type: "application/json" }), stripeWebhookController);
 
 
 router.get(

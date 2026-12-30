@@ -5,6 +5,7 @@ import {
    updateBookingStatus,
      getMyBookings,
      getManagerBookings,
+     cancelBooking,
 } from "./booking.service.js";
 
 
@@ -137,6 +138,26 @@ export const getManagerBookingsController = async (req, res) => {
     });
   } catch (error) {
     res.status(500).send({
+      success: false,
+      message: error.message,
+    });
+  }
+};
+
+
+export const cancelBookingController = async (req, res) => {
+  try {
+    const { id } = req.params;
+
+    const result = await cancelBooking(id, req.user.id);
+
+    res.status(200).send({
+      success: true,
+      message: "Booking cancelled successfully!",
+      data: result,
+    });
+  } catch (error) {
+    res.status(400).send({
       success: false,
       message: error.message,
     });

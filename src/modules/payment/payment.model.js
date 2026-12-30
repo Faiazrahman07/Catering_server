@@ -5,14 +5,14 @@ export const paymentCollection = () => {
 };
 
 export const createPaymentIndexes = async () => {
-  // Unique Transaction ID
+
   await paymentCollection().createIndex(
     { transactionId: 1 },
     { unique: true }
   );
 
   
-  // One pending payment per booking
+  
   await paymentCollection().createIndex(
     { bookingId: 1 },
     {
