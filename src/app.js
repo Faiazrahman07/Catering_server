@@ -15,7 +15,7 @@ const app = express();
 
 const allowedOrigins = [
   process.env.FRONTEND_URL,
-  "https://catering-client-8m4lhe30g-fit-check2.vercel.app",
+  "https://catering-client.vercel.app",
   "http://localhost:3000",
 ].filter(Boolean);
 
