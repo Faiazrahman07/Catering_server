@@ -13,10 +13,15 @@ import notificationRoutes from "./modules/notification/notification.route.js";
 
 const app = express();
 
+const allowedOrigins = [
+  process.env.FRONTEND_URL,
+  "https://catering-client-8m4lhe30g-fit-check2.vercel.app",
+  "http://localhost:3000",
+].filter(Boolean);
 
 app.use(
   cors({
-    origin: "http://localhost:3000",
+    origin: allowedOrigins,
     credentials: true,
     methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
     allowedHeaders: ["Content-Type", "Authorization"],
