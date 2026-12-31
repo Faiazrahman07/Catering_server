@@ -3,14 +3,14 @@ import { createRemoteJWKSet, jwtVerify } from "jose";
 import { auth } from "../modules/auth/auth.config.js";
 
 
-const AUTH_URL = process.env.BETTER_AUTH_URL;
+const AUTH_URL = process.env.BETTER_AUTH_URL?.trim().replace(/\/+$/, "");
 
 if (!AUTH_URL) {
   throw new Error("BETTER_AUTH_URL is not configured!");
 }
 
 const JWKS = createRemoteJWKSet(
-  new URL(`${AUTH_URL.replace(/\/$/, "")}/api/auth/jwks`)
+  new URL(`${AUTH_URL}/api/auth/jwks`)
 );
 
 

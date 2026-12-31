@@ -4,11 +4,26 @@ import { jwt } from "better-auth/plugins";
 
 import { client, database } from "../../config/db.js";
 
-const trustedOrigins = [
-  process.env.FRONTEND_URL,
-  "https://catering-client.vercel.app",
-  "http://localhost:3000",
-].filter(Boolean);
+const normalizeOrigin = (value) =>
+  typeof value === "string" ? value.trim().replace(/\/+$/, "") : "";
+
+const trustedOrigins = Array.from(
+  new Set(
+    [
+      process.env.FRONTEND_URL,
+      process.env.CLIENT_URL,
+      "https://catering-client.vercel.app",
+      "http://localhost:3000",
+    ]
+      .map(normalizeOrigin)
+      .filter(Boolean)
+  )
+);
+
+const baseURL = normalizeOrigin(process.env.BETTER_AUTH_URL);
+const useCrossSiteCookies =
+  process.env.NODE_ENV === "production" ||
+  (baseURL !== "" && baseURL.startsWith("https://"));
 
 export const auth = betterAuth({
   database: mongodbAdapter(database, {
@@ -17,9 +32,18 @@ export const auth = betterAuth({
 
   trustedOrigins,
 
-  baseURL: process.env.BETTER_AUTH_URL,
+  baseURL,
 
   secret: process.env.BETTER_AUTH_SECRET,
+
+  advanced: {
+    defaultCookieAttributes: {
+      httpOnly: true,
+      path: "/",
+      sameSite: useCrossSiteCookies ? "none" : "lax",
+      secure: useCrossSiteCookies,
+    },
+  },
 
   emailAndPassword: {
     enabled: true,

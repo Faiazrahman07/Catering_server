@@ -13,11 +13,21 @@ import notificationRoutes from "./modules/notification/notification.route.js";
 
 const app = express();
 
-const allowedOrigins = [
-  process.env.FRONTEND_URL,
-  "https://catering-client.vercel.app",
-  "http://localhost:3000",
-].filter(Boolean);
+const normalizeOrigin = (value) =>
+  typeof value === "string" ? value.trim().replace(/\/+$/, "") : "";
+
+const allowedOrigins = Array.from(
+  new Set(
+    [
+      process.env.FRONTEND_URL,
+      process.env.CLIENT_URL,
+      "https://catering-client.vercel.app",
+      "http://localhost:3000",
+    ]
+      .map(normalizeOrigin)
+      .filter(Boolean)
+  )
+);
 
 app.use(
   cors({
