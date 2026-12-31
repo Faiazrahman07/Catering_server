@@ -1,8 +1,10 @@
-import { GoogleGenAI } from "@google/genai";
-
-export const genAI = new GoogleGenAI({
-  apiKey: process.env.GEMINI_API_KEY,
-});
+export const OPENROUTER_API_KEY =
+  process.env.OPENROUTER_API_KEY;
 
 export const AI_MODEL =
-  process.env.GEMINI_MODEL || "gemini-2.5-flash";
+  process.env.OPENROUTER_MODEL || "openrouter/free";
+
+console.log(
+  "OpenRouter API Key Loaded:",
+  Boolean(OPENROUTER_API_KEY)
+);
