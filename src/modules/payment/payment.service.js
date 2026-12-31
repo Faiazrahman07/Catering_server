@@ -8,11 +8,83 @@ import { AppError, isValidObjectId } from "../../utils/http.js";
 import { createNotificationSafely } from "../notification/notification.service.js";
 
 const CURRENCY = "bdt";
+const PAYMENT_CONFIG_ERROR_MESSAGE =
+  "Payment configuration error: SERVER_URL must be configured as a valid absolute HTTPS URL.";
+
+const isProductionRuntime = () =>
+  process.env.NODE_ENV === "production" || process.env.VERCEL === "1";
+
+const getPaymentServerBaseUrl = () => {
+  const rawValue =
+    process.env.SERVER_URL?.trim() ||
+    process.env.BETTER_AUTH_URL?.trim() ||
+    "";
+
+  if (!rawValue) {
+    throw new AppError(PAYMENT_CONFIG_ERROR_MESSAGE, 500);
+  }
+
+  const isProduction = isProductionRuntime();
+  const hasExplicitScheme = /^[a-zA-Z][a-zA-Z\d+.-]*:\/\//.test(rawValue);
+  const normalizedValue = hasExplicitScheme
+    ? rawValue
+    : `${isProduction ? "https" : "http"}://${rawValue}`;
+
+  let parsedUrl;
+  try {
+    parsedUrl = new URL(normalizedValue);
+  } catch {
+    throw new AppError(PAYMENT_CONFIG_ERROR_MESSAGE, 500);
+  }
+
+  const protocolAllowed =
+    parsedUrl.protocol === "https:" ||
+    (!isProduction && parsedUrl.protocol === "http:");
+
+  if (
+    !protocolAllowed ||
+    !parsedUrl.hostname ||
+    parsedUrl.username ||
+    parsedUrl.password ||
+    parsedUrl.search ||
+    parsedUrl.hash
+  ) {
+    throw new AppError(PAYMENT_CONFIG_ERROR_MESSAGE, 500);
+  }
+
+  return `${parsedUrl.origin}${parsedUrl.pathname}`.replace(/\/+$/, "");
+};
+
+export const buildStripeReturnUrls = () => {
+  const baseUrl = getPaymentServerBaseUrl();
+  const successUrl = `${baseUrl}/api/payments/success?session_id={CHECKOUT_SESSION_ID}`;
+  const cancelUrl = `${baseUrl}/api/payments/cancel`;
+
+  try {
+    const parsedSuccessUrl = new URL(successUrl);
+    const parsedCancelUrl = new URL(cancelUrl);
+    const isProduction = isProductionRuntime();
+
+    const isValid = (parsedUrl) =>
+      parsedUrl.protocol === "https:" ||
+      (!isProduction && parsedUrl.protocol === "http:");
+
+    if (!isValid(parsedSuccessUrl) || !isValid(parsedCancelUrl)) {
+      throw new Error("Invalid payment return URL protocol");
+    }
+  } catch {
+    throw new AppError(PAYMENT_CONFIG_ERROR_MESSAGE, 500);
+  }
+
+  return { successUrl, cancelUrl };
+};
 
 export const initiatePayment = async (bookingId, user) => {
   if (!isValidObjectId(bookingId)) {
     throw new AppError("Invalid booking ID!", 400);
   }
+
+  const { successUrl, cancelUrl } = buildStripeReturnUrls();
 
   const booking = await bookingCollection().findOne({
     _id: new ObjectId(bookingId),
@@ -182,9 +254,9 @@ if (existingPayment) {
         transactionId,
       },
 
-      success_url: `${process.env.SERVER_URL}/api/payments/success?session_id={CHECKOUT_SESSION_ID}`,
+      success_url: successUrl,
 
-      cancel_url: `${process.env.SERVER_URL}/api/payments/cancel`,
+      cancel_url: cancelUrl,
     });
 
     await paymentCollection().updateOne(
