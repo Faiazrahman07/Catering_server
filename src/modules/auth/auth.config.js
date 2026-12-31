@@ -2,7 +2,11 @@ import { betterAuth } from "better-auth";
 import { mongodbAdapter } from "@better-auth/mongo-adapter";
 import { jwt } from "better-auth/plugins";
 
-import { client, database } from "../../config/db.js";
+import {
+  ensureMongoConnection,
+  mongoClientProxy,
+  mongoDatabaseProxy,
+} from "../../config/db.js";
 
 const normalizeOrigin = (value) =>
   typeof value === "string" ? value.trim().replace(/\/+$/, "") : "";
@@ -25,51 +29,72 @@ const useCrossSiteCookies =
   process.env.NODE_ENV === "production" ||
   (baseURL !== "" && baseURL.startsWith("https://"));
 
-export const auth = betterAuth({
-  database: mongodbAdapter(database, {
-    client,
-  }),
+let authInstance = null;
+let authInitPromise = null;
 
-  trustedOrigins,
-
-  baseURL,
-
-  secret: process.env.BETTER_AUTH_SECRET,
-
-  advanced: {
-    defaultCookieAttributes: {
-      httpOnly: true,
-      path: "/",
-      sameSite: useCrossSiteCookies ? "none" : "lax",
-      secure: useCrossSiteCookies,
-    },
-  },
-
-  emailAndPassword: {
-    enabled: true,
-  },
-
-  user: {
-    additionalFields: {
-      role: {
-        type: "string",
-        required: false,
-        defaultValue: "Customer",
-        input: false,
-      },
-    },
-  },
-
-
-  plugins: [
-    jwt({
-      jwt: {
-        definePayload: ({ user }) => ({
-          id: user.id,
-          email: user.email,
-          role: user.role,
-        }),
-      },
+const createAuth = () =>
+  betterAuth({
+    database: mongodbAdapter(mongoDatabaseProxy, {
+      client: mongoClientProxy,
     }),
-  ],
-});
+
+    trustedOrigins,
+
+    baseURL,
+
+    secret: process.env.BETTER_AUTH_SECRET,
+
+    advanced: {
+      defaultCookieAttributes: {
+        httpOnly: true,
+        path: "/",
+        sameSite: useCrossSiteCookies ? "none" : "lax",
+        secure: useCrossSiteCookies,
+      },
+    },
+
+    emailAndPassword: {
+      enabled: true,
+    },
+
+    user: {
+      additionalFields: {
+        role: {
+          type: "string",
+          required: false,
+          defaultValue: "Customer",
+          input: false,
+        },
+      },
+    },
+
+    plugins: [
+      jwt({
+        jwt: {
+          definePayload: ({ user }) => ({
+            id: user.id,
+            email: user.email,
+            role: user.role,
+          }),
+        },
+      }),
+    ],
+  });
+
+export const getAuth = async () => {
+  if (authInstance) {
+    return authInstance;
+  }
+
+  if (!authInitPromise) {
+    authInitPromise = (async () => {
+      await ensureMongoConnection();
+      authInstance = createAuth();
+      return authInstance;
+    })().finally(() => {
+      authInitPromise = null;
+    });
+  }
+
+  return authInitPromise;
+};

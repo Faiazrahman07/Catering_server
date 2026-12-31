@@ -1,6 +1,6 @@
 import { fromNodeHeaders } from "better-auth/node";
 import { createRemoteJWKSet, jwtVerify } from "jose";
-import { auth } from "../modules/auth/auth.config.js";
+import { getAuth } from "../modules/auth/auth.config.js";
 
 
 const AUTH_URL = process.env.BETTER_AUTH_URL?.trim().replace(/\/+$/, "");
@@ -56,6 +56,7 @@ export const authenticateUser = async (req, res, next) => {
     }
 
     // 5. Fallback to existing BetterAuth Session
+    const auth = await getAuth();
     const sessionData = await auth.api.getSession({
       headers: fromNodeHeaders(req.headers),
     });

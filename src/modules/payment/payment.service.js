@@ -1,6 +1,6 @@
 import { ObjectId } from "mongodb";
 import { randomUUID } from "crypto";
-import { client } from "../../config/db.js";
+import { getClient } from "../../config/db.js";
 import { stripe } from "./payment.config.js";
 import { paymentCollection } from "./payment.model.js";
 import { bookingCollection } from "../bookings/booking.model.js";
@@ -296,7 +296,7 @@ const processSuccessfulPayment = async (stripeSession) => {
     throw new AppError("Booking or payment verification failed!", 400);
   }
 
-  const dbSession = client.startSession();
+  const dbSession = getClient().startSession();
 
   try {
     await dbSession.withTransaction(async () => {

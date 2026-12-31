@@ -6,10 +6,11 @@ import bookingRoutes from "./modules/bookings/booking.route.js";
 import reviewRoutes from "./modules/review/review.route.js";
 import paymentRoutes from "./modules/payment/payment.route.js";
 import { toNodeHandler } from "better-auth/node";
-import { auth } from "./modules/auth/auth.config.js";
+import { getAuth } from "./modules/auth/auth.config.js";
 import adminRoutes from "./modules/admin/admin.route.js";
 import aiRoutes from "./modules/ai/ai.route.js";
 import notificationRoutes from "./modules/notification/notification.route.js";
+import { ensureMongoConnection } from "./config/db.js";
 
 const app = express();
 
@@ -47,11 +48,35 @@ app.use(
 app.use(express.json());
 app.use(express.urlencoded({ extended: false }));
 
+app.use("/api", async (req, res, next) => {
+  try {
+    await ensureMongoConnection();
+    next();
+  } catch {
+    const error = new Error("Database connection unavailable");
+    error.name = "MongoConnectionError";
+    next(error);
+  }
+});
+
 app.use("/api/packages", packageRoutes);
 app.use("/api/category", categoryRoutes);
 app.use("/api/bookings", bookingRoutes);
 
-app.all("/api/auth/*splat", toNodeHandler(auth));
+let authNodeHandler = null;
+
+app.all("/api/auth/*splat", async (req, res, next) => {
+  try {
+    if (!authNodeHandler) {
+      const auth = await getAuth();
+      authNodeHandler = toNodeHandler(auth);
+    }
+
+    return await authNodeHandler(req, res);
+  } catch (error) {
+    next(error);
+  }
+});
 
 app.use("/api/admin", adminRoutes);
 app.use("/api/reviews", reviewRoutes);
