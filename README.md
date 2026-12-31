@@ -21,4 +21,3 @@ npm install
 npm run dev
 ```
 
-Configure the required environment variables in a `.env` file before running the server.
