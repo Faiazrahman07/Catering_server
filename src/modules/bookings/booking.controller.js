@@ -2,33 +2,50 @@ import {
   createBooking,
   getAllBookings,
   getBookingById,
-   updateBookingStatus,
-     getMyBookings,
-     getManagerBookings,
-     cancelBooking,
+  updateBookingStatus,
+  getMyBookings,
+  getManagerBookings,
+  cancelBooking,
+  getManagerAnalyticsOverview,
+  getManagerMonthlyRevenue,
+  getManagerBookingStatusDistribution,
+  getManagerPopularPackages,
+  getManagerAwaitingPayments,
 } from "./booking.service.js";
-
+import { handleControllerError } from "../../utils/http.js";
 
 export const createBookingController = async (req, res) => {
   try {
-       const bookingData = {
-      ...req.body,
+    const {
+      packageId,
+      eventDate,
+      eventLocation,
+      guestCount,
+      specialRequirements,
+    } = req.body || {};
+
+    const bookingData = {
+      packageId,
+      eventDate,
+      eventLocation,
+      guestCount,
+      specialRequirements,
       customerId: req.user.id,
     };
 
-
     const result = await createBooking(bookingData);
 
-    res.status(201).send({
+    return res.status(201).send({
       success: true,
       message: "Booking created successfully!",
       data: result,
     });
   } catch (error) {
-    res.status(500).send({
-      success: false,
-      message: error.message,
-    });
+    return handleControllerError(
+      res,
+      error,
+      "Unable to create your booking right now. Please try again."
+    );
   }
 };
 
@@ -36,15 +53,16 @@ export const getAllBookingsController = async (req, res) => {
   try {
     const result = await getAllBookings();
 
-    res.status(200).send({
+    return res.status(200).send({
       success: true,
       data: result,
     });
   } catch (error) {
-    res.status(500).send({
-      success: false,
-      message: error.message,
-    });
+    return handleControllerError(
+      res,
+      error,
+      "Unable to load bookings right now. Please try again."
+    );
   }
 };
 
@@ -64,46 +82,44 @@ export const getBookingByIdController = async (req, res) => {
 
     // Admin can view all bookings
     // Customer can view only their own booking
-    if (
-      req.user.role !== "Admin" &&
-      booking.customerId !== req.user.id
-    ) {
+    if (req.user.role !== "Admin" && booking.customerId !== req.user.id) {
       return res.status(403).send({
         success: false,
         message: "You cannot access this booking!",
       });
     }
 
-    res.status(200).send({
+    return res.status(200).send({
       success: true,
       data: booking,
     });
   } catch (error) {
-    res.status(500).send({
-      success: false,
-      message: error.message,
-    });
+    return handleControllerError(
+      res,
+      error,
+      "Unable to load this booking right now. Please try again."
+    );
   }
 };
 
 export const updateBookingStatusController = async (req, res) => {
   try {
     const { id } = req.params;
-    const { status } = req.body;
+    const { status } = req.body || {};
 
-    const result = await updateBookingStatus(id, status,
-  req.user.id);
+    const result = await updateBookingStatus(id, status, req.user.id);
 
-    res.status(200).send({
+    return res.status(200).send({
       success: true,
       message: "Booking status updated successfully!",
       data: result,
     });
   } catch (error) {
-    res.status(400).send({
-      success: false,
-      message: error.message,
-    });
+    return handleControllerError(
+      res,
+      error,
+      "Unable to update booking status right now. Please try again."
+    );
   }
 };
 
@@ -113,16 +129,17 @@ export const getMyBookingsController = async (req, res) => {
 
     const result = await getMyBookings(customerId);
 
-    res.status(200).send({
+    return res.status(200).send({
       success: true,
       message: "Your bookings retrieved successfully!",
       data: result,
     });
   } catch (error) {
-    res.status(500).send({
-      success: false,
-      message: error.message,
-    });
+    return handleControllerError(
+      res,
+      error,
+      "Unable to load your bookings right now. Please try again."
+    );
   }
 };
 
@@ -132,18 +149,108 @@ export const getManagerBookingsController = async (req, res) => {
 
     const bookings = await getManagerBookings(managerId);
 
-    res.status(200).send({
+    return res.status(200).send({
       success: true,
       data: bookings,
     });
   } catch (error) {
-    res.status(500).send({
-      success: false,
-      message: error.message,
-    });
+    return handleControllerError(
+      res,
+      error,
+      "Unable to load bookings right now. Please try again."
+    );
   }
 };
 
+export const getManagerAnalyticsOverviewController = async (req, res) => {
+  try {
+    const result = await getManagerAnalyticsOverview(req.user.id);
+
+    return res.status(200).send({
+      success: true,
+      data: result,
+    });
+  } catch (error) {
+    return handleControllerError(
+      res,
+      error,
+      "Unable to load manager analytics right now. Please try again."
+    );
+  }
+};
+
+export const getManagerMonthlyRevenueController = async (req, res) => {
+  try {
+    const result = await getManagerMonthlyRevenue(req.user.id);
+
+    return res.status(200).send({
+      success: true,
+      data: result,
+    });
+  } catch (error) {
+    return handleControllerError(
+      res,
+      error,
+      "Unable to load revenue analytics right now. Please try again."
+    );
+  }
+};
+
+export const getManagerBookingStatusDistributionController = async (
+  req,
+  res
+) => {
+  try {
+    const result = await getManagerBookingStatusDistribution(req.user.id);
+
+    return res.status(200).send({
+      success: true,
+      data: result,
+    });
+  } catch (error) {
+    return handleControllerError(
+      res,
+      error,
+      "Unable to load booking analytics right now. Please try again."
+    );
+  }
+};
+
+export const getManagerPopularPackagesController = async (req, res) => {
+  try {
+    const result = await getManagerPopularPackages(req.user.id);
+
+    return res.status(200).send({
+      success: true,
+      totalPackages: result.length,
+      data: result,
+    });
+  } catch (error) {
+    return handleControllerError(
+      res,
+      error,
+      "Unable to load package analytics right now. Please try again."
+    );
+  }
+};
+
+export const getManagerAwaitingPaymentsController = async (req, res) => {
+  try {
+    const result = await getManagerAwaitingPayments(req.user.id);
+
+    return res.status(200).send({
+      success: true,
+      totalBookings: result.length,
+      data: result,
+    });
+  } catch (error) {
+    return handleControllerError(
+      res,
+      error,
+      "Unable to load completed bookings awaiting payment right now. Please try again."
+    );
+  }
+};
 
 export const cancelBookingController = async (req, res) => {
   try {
@@ -151,15 +258,16 @@ export const cancelBookingController = async (req, res) => {
 
     const result = await cancelBooking(id, req.user.id);
 
-    res.status(200).send({
+    return res.status(200).send({
       success: true,
       message: "Booking cancelled successfully!",
       data: result,
     });
   } catch (error) {
-    res.status(400).send({
-      success: false,
-      message: error.message,
-    });
+    return handleControllerError(
+      res,
+      error,
+      "Unable to cancel this booking right now. Please try again."
+    );
   }
 };

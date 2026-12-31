@@ -63,7 +63,7 @@ export const chatWithAI = async (req, res) => {
 
     return res.status(500).send({
       success: false,
-      message: error.message || "Something went wrong!",
+      message: "Unable to generate an AI response right now. Please try again.",
     });
   }
 };

@@ -1,10 +1,19 @@
 import express from "express";
-import { createPackageController ,deletePackageController,getAllPackagesController,getPackageByIdController,updatePackageController,getManagerPackagesController} from "./package.controller.js";
+
+import {
+  createPackageController,
+  deletePackageController,
+  getAllPackagesController,
+  getPackageByIdController,
+  updatePackageController,
+  getManagerPackagesController,
+} from "./package.controller.js";
+
 import { authenticateUser } from "../../middlewares/auth.middleware.js";
 import { authorizeRoles } from "../../middlewares/role.middleware.js";
 
-
 const router = express.Router();
+
 
 router.post(
   "/",
@@ -12,15 +21,21 @@ router.post(
   authorizeRoles("CateringManager"),
   createPackageController
 );
+
+
 router.get("/", getAllPackagesController);
+
 router.get(
   "/manager-packages",
   authenticateUser,
   authorizeRoles("CateringManager"),
   getManagerPackagesController
 );
-export default router;
+
+
 router.get("/:id", getPackageByIdController);
+
+
 router.put(
   "/:id",
   authenticateUser,
@@ -34,3 +49,5 @@ router.delete(
   authorizeRoles("CateringManager"),
   deletePackageController
 );
+
+export default router;

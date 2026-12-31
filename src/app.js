@@ -1,17 +1,15 @@
 import express from "express";
 import cors from "cors";
-
 import packageRoutes from "./modules/package/package.route.js";
 import categoryRoutes from "./modules/category/category.route.js";
 import bookingRoutes from "./modules/bookings/booking.route.js";
 import reviewRoutes from "./modules/review/review.route.js";
 import paymentRoutes from "./modules/payment/payment.route.js";
-
 import { toNodeHandler } from "better-auth/node";
 import { auth } from "./modules/auth/auth.config.js";
-
 import adminRoutes from "./modules/admin/admin.route.js";
 import aiRoutes from "./modules/ai/ai.route.js";
+import notificationRoutes from "./modules/notification/notification.route.js";
 
 const app = express();
 
@@ -44,10 +42,43 @@ app.use("/api/admin", adminRoutes);
 app.use("/api/reviews", reviewRoutes);
 app.use("/api/payments", paymentRoutes);
 app.use("/api/ai", aiRoutes);
+app.use("/api/notifications", notificationRoutes);
 
 
 app.get("/", (req, res) => {
   res.send("CaterPro Server is Running!");
+});
+
+app.use("/api", (req, res) => {
+  res.status(404).send({
+    success: false,
+    message: "API endpoint not found!",
+  });
+});
+
+app.use((err, req, res, next) => {
+  if (res.headersSent) {
+    return next(err);
+  }
+
+  const isBadRequest =
+    err?.type === "entity.parse.failed" ||
+    err instanceof SyntaxError ||
+    err?.status === 400;
+
+  if (isBadRequest) {
+    return res.status(400).send({
+      success: false,
+      message: "Invalid request data. Please check the submitted information.",
+    });
+  }
+
+  console.error("Unhandled server error:", err);
+
+  return res.status(500).send({
+    success: false,
+    message: "Something went wrong on the server. Please try again later.",
+  });
 });
 
 export default app;

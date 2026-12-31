@@ -4,12 +4,14 @@ import { client } from "../../config/db.js";
 import { stripe } from "./payment.config.js";
 import { paymentCollection } from "./payment.model.js";
 import { bookingCollection } from "../bookings/booking.model.js";
+import { AppError, isValidObjectId } from "../../utils/http.js";
+import { createNotificationSafely } from "../notification/notification.service.js";
 
 const CURRENCY = "bdt";
 
 export const initiatePayment = async (bookingId, user) => {
-  if (!ObjectId.isValid(bookingId)) {
-    throw new Error("Invalid Booking ID!");
+  if (!isValidObjectId(bookingId)) {
+    throw new AppError("Invalid booking ID!", 400);
   }
 
   const booking = await bookingCollection().findOne({
@@ -17,19 +19,22 @@ export const initiatePayment = async (bookingId, user) => {
   });
 
   if (!booking) {
-    throw new Error("Booking not found!");
+    throw new AppError("Booking not found!", 404);
   }
 
   if (booking.customerId !== user.id) {
-    throw new Error("You cannot pay for this booking!");
+    throw new AppError("You cannot pay for this booking!", 403);
   }
 
   if (booking.bookingStatus !== "Completed") {
-    throw new Error("Payment is only allowed after service completion!");
+    throw new AppError(
+      "Payment is only allowed after service completion!",
+      400
+    );
   }
 
   if (booking.paymentStatus === "Paid") {
-    throw new Error("This booking is already paid!");
+    throw new AppError("This booking is already paid!", 409);
   }
 
 const existingPayment = await paymentCollection().findOne({
@@ -39,9 +44,19 @@ const existingPayment = await paymentCollection().findOne({
 
 if (existingPayment) {
   if (existingPayment.stripeSessionId) {
-    const existingSession = await stripe.checkout.sessions.retrieve(
-      existingPayment.stripeSessionId
-    );
+    let existingSession;
+
+    try {
+      existingSession = await stripe.checkout.sessions.retrieve(
+        existingPayment.stripeSessionId
+      );
+    } catch (error) {
+      console.error("Stripe Session Retrieval Error:", error);
+      throw new AppError(
+        "Unable to verify the existing payment session. Please try again.",
+        502
+      );
+    }
 
     if (existingSession.status === "open" && existingSession.url) {
       return {
@@ -55,10 +70,10 @@ if (existingPayment) {
       if (existingSession.payment_status === "paid") {
         await processSuccessfulPayment(existingSession);
 
-        throw new Error("This booking is already paid!");
+        throw new AppError("This booking is already paid!", 409);
       }
 
-      throw new Error("Payment is still processing!");
+      throw new AppError("Payment is still processing!", 409);
     }
 
     if (existingSession.status === "expired") {
@@ -96,13 +111,19 @@ if (existingPayment) {
   const amount = Number(booking.totalAmount);
 
   if (!Number.isFinite(amount) || amount <= 0) {
-    throw new Error("Invalid booking payment amount!");
+    throw new AppError(
+      "This booking has an invalid payment amount. Please contact support.",
+      400
+    );
   }
 
   const amountInSmallestUnit = Math.round(amount * 100);
 
   if (!Number.isSafeInteger(amountInSmallestUnit)) {
-    throw new Error("Invalid payment amount!");
+    throw new AppError(
+      "This booking has an invalid payment amount. Please contact support.",
+      400
+    );
   }
 
   const transactionId = randomUUID();
@@ -124,7 +145,10 @@ if (existingPayment) {
     payment = result.insertedId;
   } catch (error) {
     if (error.code === 11000) {
-      throw new Error("A payment is already processing for this booking!");
+      throw new AppError(
+        "A payment is already processing for this booking!",
+        409
+      );
     }
 
     throw error;
@@ -189,19 +213,26 @@ if (existingPayment) {
       {
         $set: {
           status: "Failed",
-          failureReason: error.message,
+          failureReason: "Unable to initialize checkout session",
           updatedAt: new Date(),
         },
       }
     );
 
-    throw error;
+    if (error instanceof AppError) {
+      throw error;
+    }
+
+    throw new AppError(
+      "Unable to start payment with Stripe right now. Please try again.",
+      502
+    );
   }
 };
 
 const processSuccessfulPayment = async (stripeSession) => {
   if (stripeSession.payment_status !== "paid") {
-    throw new Error("Payment is not completed!");
+    throw new AppError("Payment is not completed!", 400);
   }
 
   const {
@@ -212,14 +243,14 @@ const processSuccessfulPayment = async (stripeSession) => {
   } = stripeSession.metadata || {};
 
   if (
-    !ObjectId.isValid(bookingId) ||
-    !ObjectId.isValid(paymentId)
+    !isValidObjectId(bookingId) ||
+    !isValidObjectId(paymentId)
   ) {
-    throw new Error("Invalid payment metadata!");
+    throw new AppError("Invalid payment metadata!", 400);
   }
 
   if (stripeSession.currency !== CURRENCY) {
-    throw new Error("Payment currency mismatch!");
+    throw new AppError("Payment currency mismatch!", 400);
   }
 
   const payment = await paymentCollection().findOne({
@@ -229,7 +260,7 @@ const processSuccessfulPayment = async (stripeSession) => {
   });
 
   if (!payment) {
-    throw new Error("Payment record not found!");
+    throw new AppError("Payment record not found!", 404);
   }
 
   if (payment.status === "Paid") {
@@ -240,7 +271,7 @@ const processSuccessfulPayment = async (stripeSession) => {
   }
 
   if (payment.status !== "Pending") {
-    throw new Error("Payment is not pending!");
+    throw new AppError("Payment is not pending!", 409);
   }
 
   const booking = await bookingCollection().findOne({
@@ -249,7 +280,7 @@ const processSuccessfulPayment = async (stripeSession) => {
   });
 
   if (!booking) {
-    throw new Error("Booking not found!");
+    throw new AppError("Booking not found!", 404);
   }
 
   const expectedAmount = Math.round(
@@ -262,7 +293,7 @@ const processSuccessfulPayment = async (stripeSession) => {
     Number(booking.totalAmount) !== Number(payment.amount) ||
     stripeSession.amount_total !== expectedAmount
   ) {
-    throw new Error("Booking or payment verification failed!");
+    throw new AppError("Booking or payment verification failed!", 400);
   }
 
   const dbSession = client.startSession();
@@ -289,7 +320,7 @@ const processSuccessfulPayment = async (stripeSession) => {
       );
 
       if (paymentResult.modifiedCount !== 1) {
-        throw new Error("Payment could not be updated!");
+        throw new AppError("Payment could not be updated!", 409);
       }
 
       const bookingResult = await bookingCollection().updateOne(
@@ -307,8 +338,28 @@ const processSuccessfulPayment = async (stripeSession) => {
       );
 
       if (bookingResult.modifiedCount !== 1) {
-        throw new Error("Booking payment status could not be updated!");
+        throw new AppError(
+          "Booking payment status could not be updated!",
+          409
+        );
       }
+    });
+
+    await createNotificationSafely({
+      userId: customerId,
+      type: "payment_success",
+      title: "Payment successful",
+      message: `Your payment of BDT ${Number(payment.amount).toLocaleString(
+        "en-US",
+        { maximumFractionDigits: 2 }
+      )} was completed successfully.`,
+      bookingId: booking._id,
+      metadata: {
+        paymentId: payment._id,
+        transactionId: payment.transactionId,
+        amount: payment.amount,
+        currency: payment.currency || "BDT",
+      },
     });
 
     return {
@@ -321,13 +372,21 @@ const processSuccessfulPayment = async (stripeSession) => {
 };
 
 export const verifyPayment = async (sessionId) => {
-  if (!sessionId) {
-    throw new Error("Stripe Session ID is required!");
+  if (!sessionId || typeof sessionId !== "string") {
+    throw new AppError("Stripe session ID is required!", 400);
   }
 
-  const stripeSession = await stripe.checkout.sessions.retrieve(
-    sessionId
-  );
+  let stripeSession;
+
+  try {
+    stripeSession = await stripe.checkout.sessions.retrieve(sessionId);
+  } catch (error) {
+    console.error("Stripe Session Verification Error:", error);
+    throw new AppError(
+      "Unable to verify the payment session with Stripe. Please try again.",
+      502
+    );
+  }
 
   return await processSuccessfulPayment(stripeSession);
 };
@@ -364,11 +423,11 @@ export const updatePaymentStatus = async (transactionId, status) => {
   });
 
   if (!payment) {
-    throw new Error("Payment record not found!");
+    throw new AppError("Payment record not found!", 404);
   }
 
   if (payment.status === "Paid") {
-    throw new Error("This payment is already completed!");
+    throw new AppError("This payment is already completed!", 409);
   }
 
   const result = await paymentCollection().updateOne(
@@ -385,7 +444,7 @@ export const updatePaymentStatus = async (transactionId, status) => {
   );
 
   if (result.modifiedCount === 0) {
-    throw new Error("Payment status could not be updated!");
+    throw new AppError("Payment status could not be updated!", 409);
   }
 
   return {

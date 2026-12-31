@@ -7,6 +7,11 @@ import {
   getMyBookingsController,
   getManagerBookingsController,
   cancelBookingController,
+  getManagerAnalyticsOverviewController,
+  getManagerMonthlyRevenueController,
+  getManagerBookingStatusDistributionController,
+  getManagerPopularPackagesController,
+  getManagerAwaitingPaymentsController,
 } from "./booking.controller.js";
 
 import { authenticateUser } from "../../middlewares/auth.middleware.js";
@@ -35,6 +40,41 @@ router.get(
   authenticateUser,
   authorizeRoles("CateringManager"),
   getManagerBookingsController
+);
+
+router.get(
+  "/manager-analytics",
+  authenticateUser,
+  authorizeRoles("CateringManager"),
+  getManagerAnalyticsOverviewController
+);
+
+router.get(
+  "/manager-analytics/monthly-revenue",
+  authenticateUser,
+  authorizeRoles("CateringManager"),
+  getManagerMonthlyRevenueController
+);
+
+router.get(
+  "/manager-analytics/booking-status",
+  authenticateUser,
+  authorizeRoles("CateringManager"),
+  getManagerBookingStatusDistributionController
+);
+
+router.get(
+  "/manager-analytics/popular-packages",
+  authenticateUser,
+  authorizeRoles("CateringManager"),
+  getManagerPopularPackagesController
+);
+
+router.get(
+  "/manager-analytics/awaiting-payments",
+  authenticateUser,
+  authorizeRoles("CateringManager"),
+  getManagerAwaitingPaymentsController
 );
 
 

@@ -6,12 +6,85 @@ export const createPackage = async (packageData) => {
   return result;
 };
 
-export const getAllPackages = async () => {
-  const result = await packageCollection()
-    .find({ isAvailable: true })
-    .toArray();
+export const getAllPackages = async ({
+  search,
+  categoryId,
+  minPrice,
+  maxPrice,
+  sort,
+  page,
+  limit,
+}) => {
+  const query = {
+    isAvailable: true,
+  };
 
-  return result;
+  // Search by package name
+  if (search) {
+    const escapedSearch = search.replace(
+      /[.*+?^${}()|[\]\\]/g,
+      "\\$&"
+    );
+
+    query.name = {
+      $regex: escapedSearch,
+      $options: "i",
+    };
+  }
+
+  // Filter by category
+  if (categoryId) {
+    query.categoryId = categoryId;
+  }
+
+  // Filter by price range
+  if (minPrice !== undefined || maxPrice !== undefined) {
+    query.pricePerPerson = {};
+
+    if (minPrice !== undefined) {
+      query.pricePerPerson.$gte = minPrice;
+    }
+
+    if (maxPrice !== undefined) {
+      query.pricePerPerson.$lte = maxPrice;
+    }
+  }
+
+  let sortOption = {};
+
+  if (sort === "price_asc") {
+    sortOption = { pricePerPerson: 1 };
+  } else if (sort === "price_desc") {
+    sortOption = { pricePerPerson: -1 };
+  } else {
+    sortOption = { createdAt: -1 };
+  }
+
+  
+  const skip = (page - 1) * limit;
+
+  const collection = packageCollection();
+
+  const [packages, totalPackages] = await Promise.all([
+    collection
+      .find(query)
+      .sort(sortOption)
+      .skip(skip)
+      .limit(limit)
+      .toArray(),
+
+    collection.countDocuments(query),
+  ]);
+
+  return {
+    packages,
+    pagination: {
+      currentPage: page,
+      totalPages: Math.ceil(totalPackages / limit),
+      totalPackages,
+      limit,
+    },
+  };
 };
 export const getPackageById = async (id) => {
   const result = await packageCollection().findOne({

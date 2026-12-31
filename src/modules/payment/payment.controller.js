@@ -8,10 +8,11 @@ import {
 } from "./payment.service.js";
 
 import { stripe } from "./payment.config.js";
+import { AppError, handleControllerError } from "../../utils/http.js";
 
 export const initiatePaymentController = async (req, res) => {
   try {
-    const { bookingId } = req.body;
+    const { bookingId } = req.body || {};
 
     if (!bookingId) {
       return res.status(400).send({
@@ -28,12 +29,15 @@ export const initiatePaymentController = async (req, res) => {
       data: result,
     });
   } catch (error) {
-    console.error("Stripe Payment Initialization Error:", error);
+    if (!(error instanceof AppError)) {
+      console.error("Stripe Payment Initialization Error:", error);
+    }
 
-    return res.status(400).send({
-      success: false,
-      message: error.message || "Payment initialization failed!",
-    });
+    return handleControllerError(
+      res,
+      error,
+      "Payment initialization failed. Please try again."
+    );
   }
 };
 
@@ -66,7 +70,10 @@ export const stripeWebhookController = async (req, res) => {
     const signature = req.headers["stripe-signature"];
 
     if (!signature) {
-      return res.status(400).send("Missing Stripe signature");
+      return res.status(400).send({
+        success: false,
+        message: "Missing Stripe signature.",
+      });
     }
 
     const event = stripe.webhooks.constructEvent(
@@ -81,11 +88,11 @@ export const stripeWebhookController = async (req, res) => {
       received: true,
     });
   } catch (error) {
-    console.error("Stripe Webhook Error:", error.message);
+    console.error("Stripe Webhook Error:", error);
 
     return res.status(400).send({
       success: false,
-      message: `Webhook Error: ${error.message}`,
+      message: "Webhook verification failed.",
     });
   }
 };
@@ -106,10 +113,11 @@ export const getCustomerPaymentHistoryController = async (req, res) => {
       data: result,
     });
   } catch (error) {
-    return res.status(500).send({
-      success: false,
-      message: error.message,
-    });
+    return handleControllerError(
+      res,
+      error,
+      "Unable to load payment history right now. Please try again."
+    );
   }
 };
 
@@ -123,10 +131,11 @@ export const getManagerPaymentHistoryController = async (req, res) => {
       data: result,
     });
   } catch (error) {
-    return res.status(500).send({
-      success: false,
-      message: error.message,
-    });
+    return handleControllerError(
+      res,
+      error,
+      "Unable to load payment history right now. Please try again."
+    );
   }
 };
 
@@ -140,9 +149,10 @@ export const getAllPaymentsController = async (req, res) => {
       data: result,
     });
   } catch (error) {
-    return res.status(500).send({
-      success: false,
-      message: error.message,
-    });
+    return handleControllerError(
+      res,
+      error,
+      "Unable to load payments right now. Please try again."
+    );
   }
 };

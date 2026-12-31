@@ -1,6 +1,14 @@
 import { userCollection } from "./admin.model.js";
 import { packageCollection } from "../package/package.model.js";
 import { bookingCollection } from "../bookings/booking.model.js";
+import {
+  getTotalRevenue as getTotalRevenueAnalytics,
+  getMonthlyRevenue as getMonthlyRevenueAnalytics,
+  getBookingStatusDistribution as getBookingStatusDistributionAnalytics,
+  getPopularPackages as getPopularPackagesAnalytics,
+  getManagerBookingStatistics as getManagerBookingStatisticsAnalytics,
+  getCompletedAwaitingPaymentBookings as getCompletedAwaitingPaymentBookingsAnalytics,
+} from "../analytics/analytics.service.js";
 export const updateUserRole = async (userId, role) => {
   const result = await userCollection().updateOne(
     { _id: userId },
@@ -41,6 +49,8 @@ export const getTotalUsers = async () => {
   return result;
 };
 
+export const getTotalCustomers = getTotalUsers;
+
 export const getTotalManagers = async () => {
   const result = await userCollection().countDocuments({
     role: "CateringManager",
@@ -63,25 +73,7 @@ export const getTotalBookings = async () => {
 
 
 export const getTotalRevenue = async () => {
-  const result = await bookingCollection()
-    .aggregate([
-      {
-        $match: {
-          paymentStatus: "Paid",
-        },
-      },
-      {
-        $group: {
-          _id: null,
-          totalRevenue: {
-            $sum: "$totalAmount",
-          },
-        },
-      },
-    ])
-    .toArray();
-
-  return result[0]?.totalRevenue || 0;
+  return await getTotalRevenueAnalytics();
 };
 
 export const getAdminStatistics = async () => {
@@ -179,8 +171,15 @@ export const searchCustomers = async (searchTerm = "") => {
     role: "Customer",
   };
 
-  if (searchTerm.trim()) {
-    const searchRegex = new RegExp(searchTerm, "i");
+  const trimmedSearch =
+    typeof searchTerm === "string" ? searchTerm.trim().slice(0, 100) : "";
+
+  if (trimmedSearch) {
+    const escapedSearch = trimmedSearch.replace(
+      /[.*+?^${}()|[\]\\]/g,
+      "\\$&"
+    );
+    const searchRegex = new RegExp(escapedSearch, "i");
 
     query.$or = [
       { name: searchRegex },
@@ -223,140 +222,21 @@ export const getCustomerDetails = async (customerId) => {
 };
 
 export const getMonthlyRevenue = async () => {
-  const result = await bookingCollection()
-    .aggregate([
-      {
-        $match: {
-          paymentStatus: "Paid",
-        },
-      },
-      {
-        $group: {
-          _id: {
-            $dateToString: {
-              format: "%Y-%m",
-              date: "$createdAt",
-            },
-          },
-          totalRevenue: {
-            $sum: "$totalAmount",
-          },
-          totalPayments: {
-            $sum: 1,
-          },
-        },
-      },
-      {
-        $sort: {
-          _id: 1,
-        },
-      },
-    ])
-    .toArray();
-
-  return result;
+  return await getMonthlyRevenueAnalytics();
 };
 
 export const getBookingStatusDistribution = async () => {
-  const result = await bookingCollection()
-    .aggregate([
-      {
-        $group: {
-          _id: "$bookingStatus",
-          totalBookings: {
-            $sum: 1,
-          },
-        },
-      },
-      {
-        $sort: {
-          totalBookings: -1,
-        },
-      },
-    ])
-    .toArray();
-
-  return result;
+  return await getBookingStatusDistributionAnalytics();
 };
 
 export const getPopularPackages = async () => {
-  const result = await bookingCollection()
-    .aggregate([
-      {
-        $group: {
-          _id: "$packageId",
-          totalBookings: {
-            $sum: 1,
-          },
-        },
-      },
-      {
-        $sort: {
-          totalBookings: -1,
-        },
-      },
-      {
-        $lookup: {
-          from: "packages",
-          localField: "_id",
-          foreignField: "_id",
-          as: "package",
-        },
-      },
-      {
-        $unwind: "$package",
-      },
-      {
-        $project: {
-          _id: 0,
-          packageId: "$_id",
-          package: 1,
-          totalBookings: 1,
-        },
-      },
-    ])
-    .toArray();
-
-  return result;
+  return await getPopularPackagesAnalytics();
 };
-export const getManagerBookingStatistics = async () => {
-  const result = await bookingCollection()
-    .aggregate([
-      {
-        $group: {
-          _id: "$managerId",
-          totalBookings: {
-            $sum: 1,
-          },
-        },
-      },
-      {
-        $lookup: {
-          from: "user",
-          localField: "_id",
-          foreignField: "_id",
-          as: "manager",
-        },
-      },
-      {
-        $unwind: "$manager",
-      },
-      {
-        $project: {
-          _id: 0,
-          managerId: "$_id",
-          managerName: "$manager.name",
-          managerEmail: "$manager.email",
-          totalBookings: 1,
-        },
-      },
-      {
-        $sort: {
-          totalBookings: -1,
-        },
-      },
-    ])
-    .toArray();
 
-  return result;
+export const getManagerBookingStatistics = async () => {
+  return await getManagerBookingStatisticsAnalytics();
+};
+
+export const getCompletedAwaitingPaymentBookings = async () => {
+  return await getCompletedAwaitingPaymentBookingsAnalytics();
 };
